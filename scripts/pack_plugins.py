@@ -33,10 +33,15 @@ PLUGIN_DIR = os.path.join(REPO_ROOT, "plugins")
 # ★ 2026-11-17：知识库随包发布（以前没带，别人装完 facts 全空）。
 #   源文件取自数据目录；zip 里叫 kb_seed.sqlite，插件首次启动复制到 plugin_data。
 SEED_KB = {"astrbot_plugin_seer_expert": "kb_seed.sqlite"}
-DATA_DIR = os.environ.get(
-    "SEER_DATA_DIR",
-    r"G:\temp\instances\<instance-id>\core\data\plugin_data",
-)
+# ★ 2026-11-29：这里原来写死一个脱敏占位符 `G:\temp\instances\<instance-id>\...`，
+#   不设 SEER_DATA_DIR 就必然取不到 kb.sqlite → 打出一个**没有种子库**的包（v1.1.3 差点发出去）。
+#   现在按顺序取：SEER_DATA_DIR → ASTRBOT_INSTANCE / ASTRBOT_ROOT 推 → 都没有才空着。
+DATA_DIR = os.environ.get("SEER_DATA_DIR", "").strip()
+if not DATA_DIR:
+    _inst = (os.environ.get("ASTRBOT_INSTANCE")
+             or os.environ.get("ASTRBOT_ROOT") or "").strip()
+    if _inst:
+        DATA_DIR = os.path.join(_inst, "core", "data", "plugin_data")
 DIST_DIR = os.path.join(REPO_ROOT, "dist")
 
 # 不进 zip 的目录 / 后缀
@@ -112,6 +117,9 @@ def build(pname: str) -> tuple[str, int, float]:
             else:
                 print(f"    ⚠ 找不到知识库 {kb_src} —— 这个包不带种子库，"
                       f"别人装完 facts 会是空的")
+                print("      修法：先设 SEER_DATA_DIR 指向实例的 plugin_data，"
+                      "或设 ASTRBOT_INSTANCE 指向实例根，再重打一次：")
+                print('        $env:SEER_DATA_DIR = "<实例>\\core\\data\\plugin_data"')
     return zpath, count, os.path.getsize(zpath) / 1048576
 
 
