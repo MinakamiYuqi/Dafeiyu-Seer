@@ -99,8 +99,29 @@ def _head_resource(pet: dict, pet_row: dict | None, skin_row: dict | None) -> in
     return int(pet.get("id") or 0)
 
 
+def _pool_badge(key: str) -> dict | None:
+    """池 key → 角标（2026-11-28，照鱼片给的参考图）。
+
+    key 来自 `db.pool_list()` 的 `key` 字段：
+      · `cost_N`  → 左上**黄色数字**（大师竞技点数：35/10/6/20/0）
+      · `ban_2`   → 右上红色 **2**（限制池·限2）
+      · `ban_3`   → 右上紫色 **3**（准限制池·限3）
+      · 其它（`ban_0` 禁止池 / `expert_*` 专家池）→ 不画（鱼片说专家不弄）
+    池判定本身归 `db._pool_rows` / `pool_search`，这里只做显示归类。
+    """
+    k = str(key or "")
+    if k.startswith("cost_"):
+        n = k.split("_", 1)[1]
+        return {"cls": "cost", "txt": n, "title": f"大师竞技 {n} 点"}
+    if k == "ban_2":
+        return {"cls": "ban2", "txt": "2", "title": "限制池（限2）"}
+    if k == "ban_3":
+        return {"cls": "ban3", "txt": "3", "title": "准限制池（限3）"}
+    return None
+
+
 async def render_roster_card(roster: dict, *, lookup, target=None, viewport_width: int = 560,
-                             timeout_ms: int = 20000) -> bytes:
+                             timeout_ms: int = 20000, pool_of=None) -> bytes:
     """把 headless_roster.py 的 JSON 渲染成 PNG。
 
     参数
@@ -111,6 +132,8 @@ async def render_roster_card(roster: dict, *, lookup, target=None, viewport_widt
         需要返回 {"name": str, "resource_id": int, "skills": [技能名...],
                   "skin": {"resource_id": int} | None}
         由调用方接自己的数据库（seerapi）。
+    pool_of : callable(精灵名) -> list[str]，可选
+        返回这只精灵所在的巅峰池名（如「限制池（限2）」）。给了就在卡上画角标。
     """
     import jinja2
     from playwright.async_api import async_playwright
@@ -136,6 +159,19 @@ async def render_roster_card(roster: dict, *, lookup, target=None, viewport_widt
             "type_color": c_main,
             "type_color_light": c_light,
             "catchTime": p.get("catchTime") or 0,
+            # ★ 2026-11-28（鱼片要的）：41635 每只精灵带三个刻印槽（`>3I`，off+150），
+            #   值是**刻印实例 ID**，反推不出是哪颗刻印（`刻印查询实证-20261120.md` 明确更正过：
+            #   实例值高 16 位相同不代表同款）。但**数得出装了几颗** —— 非 0 的个数。
+            #   所以这里只报数量，界面上也只画数量，不假装知道名字。
+            "marks": sum(1 for x in (p.get("mintmarks") or []) if x),
+            # ★ 2026-11-28：巅峰池角标。`cost` = 大师竞技点数（左上黄字），
+            #   `bans` = 限2/限3（右上数字徽章）。池判定归 db.pool_search，这里只显示。
+            "pool_cost": next((b["txt"] for b in (
+                _pool_badge(x) for x in (pool_of(meta.get("name") or "") if pool_of else [])
+            ) if b and b["cls"] == "cost"), ""),
+            "pool_bans": [b for b in (
+                _pool_badge(x) for x in (pool_of(meta.get("name") or "") if pool_of else [])
+            ) if b and b["cls"] in ("ban2", "ban3")],
         })
 
     # ── 下载头像 ──
@@ -190,8 +226,9 @@ async def render_roster_card(roster: dict, *, lookup, target=None, viewport_widt
 
 
 async def render_roster_to_file(roster: dict, *, lookup, out_path: str,
-                                viewport_width: int = 560) -> str:
-    data = await render_roster_card(roster, lookup=lookup, viewport_width=viewport_width)
+                                viewport_width: int = 560, pool_of=None) -> str:
+    data = await render_roster_card(roster, lookup=lookup,
+                                    viewport_width=viewport_width, pool_of=pool_of)
     with open(out_path, "wb") as f:
         f.write(data)
     return out_path

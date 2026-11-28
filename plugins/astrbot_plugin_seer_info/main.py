@@ -757,13 +757,25 @@ class SeerInfoPlugin(Star):
         # 和另一个工具的区别（重要，别调错）
         · seer_player_config（本工具）= 查**群友投稿的截图**，别人配好的
         · seer_config_card         = **按刻印现算**一张数值表
-        群友要「看别人怎么配的」用本工具；要「按我给的刻印算一张」用 seer_config_card。
+
+        # ★ 默认先用本工具（2026-11-25 鱼片定的优先级）
+        只要群友**没说**「生成 / 算一张 / 画一张 / 按这刻印算」，
+        「配置」「怎么配」「配置图」「抄作业」这类问法一律**先查投稿**：
+        有投稿 → 发清单、等他说「看第几套」；本工具回「没有投稿」时，
+        才转 seer_config_card 现算。别一上来就自己算（实测会被群友纠）。
 
         # 两段式：先清单，后发图
         第一次调用（index 不传或传 0）→ 返回**文字清单**：一共几套、每套谁传的、备注是什么。
         群友说「看第 2 套」「发第一套」时，再调用一次并传 index=2。
 
         这样不浪费图片配额，群友也能先知道有哪些选择。
+
+        # ★ 2026-11-27 两个例外（鱼片报的，别再退化）
+        · **只有一套投稿时，本工具直接就把图发了**，不返回清单、不要再问「看第几套」。
+        · 精灵名能对上多只时，本工具会**先只看有投稿的那只**：只有一只有投稿就直接用它，
+          返回值开头会注明「能对上 N 只，其中只有 X 有投稿，不用再问群友选哪只」。
+          多只都有投稿时，才列出来让群友说清是哪只；全都没有投稿时会明说，
+          此时再用 seer_config_card 现算。
 
         Args:
             pet(string): 精灵名或 ID。
@@ -783,27 +795,51 @@ class SeerInfoPlugin(Star):
             return f"查配置图时出错：{type(exc).__name__}: {exc}"
         if not pets:
             return f"库里没有叫「{name}」的精灵，可能名字不对或者还没收录。"
-        if len(pets) > 1:
-            names = "、".join(f"{p.name}({p.id})" for p in pets[:8])
-            return (f"「{name}」匹配到 {len(pets)} 只：{names}"
-                    f"{'…' if len(pets) > 8 else ''}。请让群友报完整名字（或 ID）再查。")
 
-        target = pets[0]
-        try:
-            variants = handler.variants(int(target.id))
-        except Exception as exc:  # noqa: BLE001
-            return f"读配置图目录出错：{type(exc).__name__}: {exc}"
+        # ── 选出唯一目标 ──────────────────────────────────────────────
+        # ★ 2026-11-27 鱼片报的两个坑都在这一段，改之前的样子：
+        #   ① 同名/别名指向多只时，把**所有** pid 列出来让群友「报完整名字再查」——
+        #      可其中往往只有一只有投稿。群友明明问的是「配置」，还得先答一道
+        #      「你要哪只」的选择题，白白多一轮。
+        #      现在先按「有没有投稿」筛：有 1 只就直接用，多只就只列**有投稿的**。
+        #   ② 只有一套投稿时也返回清单让群友说「看第 1 套」—— 现在直接发图。
+        multi_note = ""
+        if len(pets) > 1:
+            with_cfg = []          # [(pet, [variant, ...]), ...] 只收有投稿的
+            for p in pets:
+                try:
+                    _v = handler.variants(int(p.id))
+                except Exception:  # noqa: BLE001
+                    _v = []
+                if _v:
+                    with_cfg.append((p, _v))
+            if not with_cfg:
+                names = "、".join(f"{p.name}({p.id})" for p in pets[:8])
+                more = "…" if len(pets) > 8 else ""
+                return (f"「{name}」匹配到 {len(pets)} 只（{names}{more}），"
+                        f"**这几只都没有群友投稿**。想看现算的，用 seer_config_card。")
+            if len(with_cfg) > 1:
+                names = "、".join(f"{p.name}({p.id})·{len(v)}套" for p, v in with_cfg[:8])
+                return (f"「{name}」匹配到多只，其中**有投稿**的是：{names}。"
+                        f"让群友说清楚是哪一只（报名字或 ID）再查。")
+            target, variants = with_cfg[0]
+            others = len(pets) - 1
+            multi_note = (f"（「{name}」能对上 {len(pets)} 只，其中只有 "
+                          f"{target.name}({target.id}) 有投稿，直接用它；"
+                          f"另外 {others} 只没有投稿，不用再问群友选哪只）\n")
+        else:
+            target = pets[0]
+            try:
+                variants = handler.variants(int(target.id))
+            except Exception as exc:  # noqa: BLE001
+                return f"读配置图目录出错：{type(exc).__name__}: {exc}"
+
         if not variants:
             return (f"【{target.name}】（{target.id}）目前还没有群友投稿的配置图。"
                     f"想看现算的，可以用 seer_config_card。")
 
-        # ── 第二段：群友点名要某套，发图 ──
-        if index and index > 0:
-            hit = next((v for v in variants if v.index == index), None)
-            if hit is None:
-                nums = "、".join(str(v.index) for v in variants)
-                return (f"【{target.name}】没有第 {index} 套。"
-                        f"现有的是第 {nums} 套。")
+        # ── 发图（两个分支共用，别各写一份）──
+        async def _send_variant(hit) -> str:
             import astrbot.api.message_components as Comp
             try:
                 from astrbot.core.message.message_result import MessageChain
@@ -815,12 +851,27 @@ class SeerInfoPlugin(Star):
                     Comp.Plain(handler._caption(target, hit, len(variants))),
                 ])
                 await self.context.send_message(event.unified_msg_origin, chain)
-                return (f"【{target.name}】第 {index}/{len(variants)} 套配置图已发出。")
+                return f"【{target.name}】第 {hit.index}/{len(variants)} 套配置图已发出。"
             except Exception as exc:  # noqa: BLE001
                 logger.warning("[seer_player_config] 发图失败: %s", exc)
-                return f"第 {index} 套存在，但这次没发出去（{type(exc).__name__}），可以重试一次。"
+                return (f"第 {hit.index} 套存在，但这次没发出去"
+                        f"（{type(exc).__name__}），可以重试一次。")
 
-        # ── 第一段：只列清单 ──
+        # ── 第二段：群友点名要某套，发图 ──
+        if index and index > 0:
+            hit = next((v for v in variants if v.index == index), None)
+            if hit is None:
+                nums = "、".join(str(v.index) for v in variants)
+                return (f"【{target.name}】没有第 {index} 套。"
+                        f"现有的是第 {nums} 套。")
+            return multi_note + await _send_variant(hit)
+
+        # ★ 只有一套 → 直接发，不问「要看哪一套」
+        if len(variants) == 1:
+            return multi_note + await _send_variant(variants[0]) + \
+                "（只有这一套投稿，已直接发出 —— 不用再问群友看第几套。）"
+
+        # ── 第一段：多套时列清单 ──
         lines = [f"【{target.name}】（{target.id}）共 {len(variants)} 套群友投稿的配置图："]
         for v in variants:
             try:
@@ -830,6 +881,10 @@ class SeerInfoPlugin(Star):
             lines.append(f"  {v.index}. {detail}" if detail else f"  {v.index}. （无备注）")
         lines.append("")
         lines.append("要看哪一套？说「看第 N 套」就行，我把图发出来。")
+        # ★ 2026-11-25：这一步要做成**硬约束** —— 实测问「奥斯卡配置」时 bot 直接按最新形态
+        #   算了一张，等群友提醒「要先发投稿」才来查。所以清单里直接写明下一步该干什么。
+        lines.append("（先把这份清单转述给群友、等他说第几套；**不要在同一轮里再用 "
+                     "seer_config_card 另算一张** —— 那是「群友明确要现算」时才用的。）")
         return "\n".join(lines)
 
 
@@ -1761,6 +1816,8 @@ class SeerInfoPlugin(Star):
         # 同名处理
         一只精灵可以有多套配置，按作者区分：新作者新增一套，同作者再传会替换他自己那套。
         这条规则由 handler 处理，你不用管。
+        ★ 群友想**换署名**、或想把**旧的那套删掉**：用 `seer_config_manage`。
+          别让他重新投稿 —— 换了署名就是"新作者"，重投只会多出一套、旧的还在。
 
         # 和 seer_player_config 的区别
         seer_player_config 是**查**投稿；本工具是**存**投稿。
@@ -1827,6 +1884,158 @@ class SeerInfoPlugin(Star):
         if not texts:
             return "收录指令已执行，但没有返回文字结果，去「产出 → 配置图」里确认一下有没有存进去。"
         return "\n".join(texts)
+
+    @llm_tool(name="seer_config_manage")
+    async def seer_config_manage(
+        self,
+        event: AstrMessageEvent,
+        pet: str,
+        action: str = "rename",
+        index: str = "",
+        author: str = "",
+        note: str = "",
+        clear_note: bool = False,
+    ) -> str:
+        """**改或删**群友投稿的配置图 —— 换署名 / 改备注 / 删掉旧的那套。
+
+        # 什么时候用
+        群友说「把我投稿的署名改成 XX」「那套配置删了」「备注写错了」「我重新传了，
+        旧的删掉」时调本工具。
+        ★ **别再回答「我删不了配置图，你重新投一遍」** —— 本工具就是干这个的。
+
+        # 和别的工具的区别
+        · `seer_config_submit` = **存**新的（必须带图）
+        · `seer_player_config` = **查**
+        · 本工具 = **改署名 / 改备注 / 删一套**（不需要图）
+
+        # 权限
+        收录白名单 / AstrBot 管理员能改任何一套；**上传者本人能改自己传的那套**。
+        没权限就如实转告，不要硬改。
+
+        # action 三选一
+        · `rename`（默认）：改署名，必须给 author（想顺带清备注就加 clear_note=true）
+        · `note`：改备注；给新内容，或者 `clear_note=true` 清空
+        · `delete`：删掉这一套。**不可撤销**，动手前先跟群友确认一句。
+
+        Args:
+            pet(string): 精灵名或 ID（必填）。
+            action(string): rename / note / delete，默认 rename。
+            index(string): 第几套（从 1 开始，看 seer_player_config 的清单）。
+                留空 = 自动：只有 1 套就用它；有多套会返回清单让你问群友是哪一套。
+            author(string): 新署名（action=rename 时必填）。
+            note(string): 新备注（要改成什么就填什么）。
+            clear_note(boolean): true = **清空**这一套的备注。群友说「备注删掉 / 去掉 / 清空」
+                就用它 —— **只传空的 note 不会清空**（那等于没说）。
+        """
+        from .data import db_manager
+
+        handler = self._pet_config_handler
+        want = (action or "rename").strip().lower()
+        if want not in ("rename", "note", "delete"):
+            return "action 只能是 rename / note / delete 三个之一。"
+        name = (pet or "").strip()
+        if not name:
+            return "没说清是哪只精灵。让群友补一句精灵名或 ID。"
+        if not db_manager.is_database_loaded("seerapi"):
+            return "❌数据库未加载，请稍后再试"
+
+        pets, name = handler._resolve_pets(name)
+        if not pets:
+            return f"库里没有叫「{name}」的精灵。"
+        if len(pets) > 1:
+            exact = handler._prefer_exact(pets, name)
+            if exact is None:
+                names = "、".join(f"{p.name}（{p.id}）" for p in pets[:6])
+                return f"「{name}」能对上多只：{names}…。让群友说清是哪一只。"
+            pets = [exact]
+        pet_obj = pets[0]
+        pet_id = int(pet_obj.id)
+
+        variants = handler.variants(pet_id)
+        if not variants:
+            return f"【{pet_obj.name}】还没有群友投稿，没什么可改的。"
+        listing = "、".join(
+            f"第{v.index}套（{v.meta.author or '未署名'}"
+            + (f"，备注：{v.meta.note}" if v.meta.note else "")
+            + "）"
+            for v in variants
+        )
+
+        # 选目标套：显式序号优先，其次「只有一套就用它」
+        try:
+            want_index = int(str(index or "").strip() or 0)
+        except (TypeError, ValueError):
+            return f"index 要写序号数字（收到的是 {index!r}）。"
+        target = None
+        if want_index > 0:
+            target = next((v for v in variants if v.index == want_index), None)
+            if target is None:
+                return f"【{pet_obj.name}】没有第 {want_index} 套。现有：{listing}"
+        elif len(variants) == 1:
+            target = variants[0]
+        else:
+            return (f"【{pet_obj.name}】有 {len(variants)} 套投稿：{listing}。"
+                    f"要改哪一套？先问群友要第几套，再用 index=序号 调一次。")
+
+        # 权限：白名单/管理员，或者上传者本人
+        sender_id = handler._sender_id(event)
+        try:
+            allowed = bool(handler.can_upload(event))
+        except Exception:      # noqa: BLE001
+            allowed = False
+        if not allowed and sender_id and target.meta.uploader == sender_id:
+            allowed = True
+        if not allowed:
+            return ("这一套不是 TA 上传的，TA 没权限改。"
+                    "让 AstrBot 管理员处理，或把 TA 的 ID 加进「收录配置图白名单」。")
+
+        if want == "delete":
+            gone = handler.delete_variant(pet_id, target.index)
+            left = len(handler.variants(pet_id))
+            who = (gone.author if gone else "") or "未署名"
+            what = (gone.note if gone else "") or "（无备注）"
+            return (f"✅已删掉【{pet_obj.name}（{pet_id}）】第 {target.index} 套"
+                    f"（原署名 {who}，原备注 {what}），还剩 {left} 套。")
+
+        new_author = (author or "").strip()
+        new_note = (note or "").strip()
+        if want == "rename" and not new_author:
+            return "要改成什么署名？让群友说一个名字，再用 author=新名字 调一次。"
+        if want == "note" and not new_note and not clear_note:
+            return ("要改成什么备注？给 note=新备注；如果是想**清空**备注，"
+                    "加 clear_note=true 再调一次。")
+
+        before_author = target.meta.author or "未署名"
+        before_note = target.meta.note or ""
+        # ★ None = 这一项不动；"" = 清空这一项（handler.set_meta 的约定，见其 docstring）
+        meta = handler.set_meta(
+            pet_id,
+            target.index,
+            author=new_author or None,
+            note=("" if clear_note else (new_note or None)),
+        )
+        if meta is None:
+            return f"没找到【{pet_obj.name}】第 {target.index} 套，可能刚被删掉了。"
+
+        lines = [f"✅已更新【{pet_obj.name}（{pet_id}）】第 {target.index} 套"]
+        if new_author:
+            lines.append(f"署名：{before_author} → {meta.author or '未署名'}")
+        if clear_note:
+            lines.append(
+                f"备注：已清空（原来是「{before_note}」）" if before_note
+                else "备注：本来就是空的"
+            )
+        elif new_note:
+            lines.append(f"备注：{before_note or '（无）'} → {meta.note or '（无）'}")
+        # 尾注按**实际动了什么**拼，别一律说「新署名」——
+        # 2026-11-29 bot：`action=note` 时也提"新署名"，容易让人以为署名也变了
+        touched = []
+        if new_author:
+            touched.append("署名")
+        if clear_note or new_note:
+            touched.append("备注")
+        lines.append(f"（图没动，只改了{'和'.join(touched) or '文字'}。）")
+        return "\n".join(lines)
 
 
     @filter.command("配置图", alias={"配置"}, desc="查询精灵配置图", ignore_prefix=True)

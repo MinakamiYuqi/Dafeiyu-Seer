@@ -18,14 +18,15 @@
 #    访问：self._open_manual(库名) → 临时只读连接，用完即关
 #          self._manual_q(库名, sql) → 带解析缓存的单值查询
 #
-#     effectDes   640 条  ★官方词条总表，kind 分七类：
-#                          kind=0 免疫类      2   （镜像里没有）
-#                          kind=1 精灵专属名词 443
+#     effectDes   640 条  ★官方词条总表，kind 分七类（名字照游戏客户端新 U 端的三个切换档：
+#                          档① 精灵专属名词 / 档② 通用效果名词、时点名词 / 档③ 语法解释）：
+#                          kind=0 免疫类      2   （镜像里没有；**两条都是空壳，只有标签没有正文**）
+#                          kind=1 精灵专属名词 443（带 monster 精灵 id）
 #                          kind=2 异常状态     91  （镜像只有 48，少 43 条）
 #                          kind=3 伤害类型      1
 #                          kind=4 语法解释     71  ← 未触发/执行/之后/然后/以/转化/全属性
-#                          kind=5 时点解释     21  ← 回合开始时/被击败/登场时/使用技能时
-#                          kind=6 规则名词     11  ← 秒杀/放逐/驱逐/最优系别
+#                          kind=5 时点名词     21  ← 回合开始时/被击败/登场时/使用技能时
+#                          kind=6 通用效果名词 11  ← 秒杀/放逐/驱逐/闪避/最优系别（旧称「规则名词」）
 #     effectIcon 2155 条  魂印图标 + 说明文本
 #     effectInfo 2393 条  效果模板解析版
 #     skill_effect 2347   技能效果语法模板（含 {0}{1} 参数占位）
@@ -270,14 +271,18 @@ class SeerKnowledge:
 
     # ---------------- 名词/语法词条检索（手册 buff/effectDes/skill_effect/te_xing） ----------------
 
+    # ★ 名字照**游戏客户端新 U 端的三个切换档**（2026-11-25 鱼片给图核对）：
+    #   档① 精灵专属名词 / 档② 通用效果名词、时点名词 / 档③ 语法解释
+    #   kind=6 原来这里写「规则名词」、下面 _ANNOTATE_KINDS 写「通用效果」——
+    #   两套名字各写一遍必然漂（坑 25）。以客户端为准：**通用效果名词**。
     _EFFECTDES_KINDS = {
         0: "免疫类",
         1: "精灵专属名词",
         2: "异常状态",
         3: "伤害类型",
         4: "语法解释",
-        5: "时点解释",
-        6: "规则名词",
+        5: "时点名词",
+        6: "通用效果名词",
     }
 
     # ────────────────────────────────────────────────────────────
@@ -294,7 +299,8 @@ class SeerKnowledge:
         ("时点", "回合开始时/被击败/击败/登场时/使用技能时 这类时点"),
         ("专属", "精灵专属名词（四象门/六芒阵/失体…）"),
         ("异常", "异常状态定义（中毒/流血/麻痹…）"),
-        ("规则", "规则名词（秒杀/放逐/驱逐/最优系别…）"),
+        ("通用", "通用效果名词（秒杀/放逐/驱逐/闪避/最优系别…）"),
+        ("通用效果", "同上（旧称「规则名词」，2026-11-25 按客户端 UI 改名，旧名仍可查）"),
         ("伤害", "伤害类型（固定/百分比/真实/致死…）"),
         ("免疫", "免疫类词条"),
     ]
@@ -417,15 +423,19 @@ class SeerKnowledge:
         return view
 
     def glossary_by_kind(self, label: str, limit: int = 30) -> list[dict]:
-        """按类别列出词汇（label 可为：精灵专属/异常状态/语法/时点/规则/免疫/伤害类型）。"""
+        """按类别列出词汇（label 可为：精灵专属/异常状态/语法/时点/通用效果/免疫/伤害类型）。
+
+        ★ 2026-11-25：kind=6 按游戏客户端新 U 端的 UI 改名「通用效果名词」；
+          「规则 / 规则名词」作为**旧名保留**在 mapping 里，免得旧调用或模型沿用旧词就查不到。
+        """
         mapping = {
             "精灵专属": 1, "专属名词": 1, "专属": 1,
             "异常状态": 2, "异常": 2,
             "伤害类型": 3, "伤害": 3,
             "语法": 4, "语法解释": 4,
-            "时点": 5, "时点解释": 5,
-            "规则": 6, "规则名词": 6,
-            "免疫": 0,
+            "时点": 5, "时点解释": 5, "时点名词": 5,
+            "通用效果": 6, "通用": 6, "规则": 6, "规则名词": 6,
+            "免疫": 0, "免疫类": 0,
         }
         key = None
         for k, v in mapping.items():
@@ -979,6 +989,11 @@ class SeerKnowledge:
         "双攻": "双刃", "均衡": "双刃", "两开花": "双刃",
     }
 
+    #: ★ 这些 preset = 「没指定方向」：空串 + 默认值「爆体」+ 它的别名。
+    #   pet_build 里有专属配装时，它们**不该**把专属压掉（2026-11-25 鱼片：
+    #   模型会主动填 preset="爆体"，结果有专属的精灵全出成通用爆体）。
+    NO_DIRECTION_PRESETS = frozenset({"", "爆体", "体力", "血量", "耐久", "肉", "满体"})
+
     # ★ 每个预设的「主属性」——**只用来兜底**，真正该拿 254 的是
     #   「性格加成的那一项」（见 NATURE_UP）。
     #   教训（2026-11-08 用户点出）：预设名 ≠ 加成项。
@@ -1005,7 +1020,7 @@ class SeerKnowledge:
     # ★ 学习力极限表 —— 来源：鱼片 2026-11-01 提供的「获得 1.1 性格加成 学习力分配」表
     #
     # ★ 2026-11-08 内联（原来从 tools/ev_table.py 导入）：
-    #   原代码是 `sys.path.insert(0, r"<workspace>\tools")` + `import ev_table`，
+    #   原代码是 `sys.path.insert(0, r"G:\dsh workspace\tools")` + `import ev_table`，
     #   用的是**硬编码绝对路径**。工作区一挪、或插件在实例目录里独立跑，
     #   import 就失败 → 然后**静默退回 252**，正好是最初那个 bug 的成因。
     #   表只有 10 行，内联后插件自包含，这个坑从根上没了。
@@ -1394,11 +1409,18 @@ class SeerKnowledge:
         title: str = "",
         eye: str = "",
         team_skip: str = "",
+        force_preset: bool = False,
     ) -> dict[str, Any]:
         """一键配装：按预设选三刻印 + 算最终面板。
 
         vs 两种："" 常规 / "phys" 极限抗物理 / "spec" 极限抗特殊
         判定字段：empty_hint / ev_note / dir_cn
+
+        ★ 2026-11-25（鱼片）：**默认值「爆体」不算"指定了方向"**。
+          模型现在会主动填 preset="爆体"，以前一看 `_raw_preset` 非空就把 pet_build
+          的专属配装压掉了 —— 结果所有有专属的精灵全出成通用爆体，必须跟它强调
+          「专属」才出对的。现在只有**非默认方向**（爆攻/高速/爆盾/双刃…）才压专属。
+          要在有专属的精灵身上**强制看预设表**（比如给用户做对照），传 force_preset=True。
         """
         view: dict = {
             "found": False, "name": name, "pid": None, "preset": preset,
@@ -1410,6 +1432,15 @@ class SeerKnowledge:
         # ★ 2026-11-17：要记住「调用方到底传没传方向」—— 传了就该按那个方向挑，
         #   和 mint_view 同一套语义；没传才用 pet_build 的专属配装。
         _raw_preset = str(preset or "").strip()
+        # ★ 2026-11-25：用户**明确**要某个方向时要能压过专属配装 —— 用「按/强制」前缀表达，
+        #   例如「按爆体」「强制高速」。这样不用给工具加新参数（改 schema 容易踩坑 16），
+        #   模型只要照 docstring 传「按爆体」即可。
+        _force_by_word = False
+        for _p0 in ("强制", "按"):
+            if _raw_preset.startswith(_p0) and len(_raw_preset) > len(_p0):
+                _raw_preset = _raw_preset[len(_p0):].strip()
+                _force_by_word = True
+                break
         _p = self.PRESET_ALIAS.get(_raw_preset, _raw_preset) or "爆体"
         if _p not in self.PRESET_MINTS:
             view["empty_hint"] = (
@@ -1418,6 +1449,12 @@ class SeerKnowledge:
             return view
         preset = _p
         view["preset"] = preset
+        # ★ 2026-11-25：**默认值「爆体」（含它的别名）不算"指定了方向"**。
+        #   模型会主动填「爆体」，旧逻辑一见非空就把 pet_build 专属压掉，
+        #   于是有专属的精灵全出成通用爆体。只有非默认方向才算"用户明确要"。
+        _explicit_dir = bool(_raw_preset) and _raw_preset not in self.NO_DIRECTION_PRESETS
+        if force_preset or _force_by_word:
+            _explicit_dir = True
         hits = self.find_pets(name) if hasattr(self, "find_pets") else []
         if not hits:
             view["empty_hint"] = f"找不到精灵：{name}"
@@ -1434,7 +1471,7 @@ class SeerKnowledge:
         # ★ 2026-11-16：用户传了 mints 就用用户的；没传才用 pet_build 里的专属配装
         # ★ 2026-11-17：显式传了方向（爆攻/爆体…）就不再用专属配装 ——
         #   mint_view 一直是这个语义，build_view 原来不是，两个入口给不同刻印。
-        if _own.get("mints") and _raw_preset:
+        if _own.get("mints") and _explicit_dir:
             # ★ 2026-11-17：显式方向压过了专属配装 → 把表里那套记下来，
             #   回执里要提示一句。否则群友会把「按方向重挑」的结果当成权威配置
             #   （无极爆攻 4582 vs 专属 4537，bot 就来问过是不是回归）。
@@ -1443,7 +1480,7 @@ class SeerKnowledge:
                 "soulmod": str(_own.get("soulmod") or ""),
             }
 
-        if _own.get("mints") and not _raw_preset:
+        if _own.get("mints") and not _explicit_dir:
             view["found"] = True
             view["pid"] = pid
             view["pet_name"] = petname
@@ -1456,7 +1493,13 @@ class SeerKnowledge:
             # ★ 2026-11-18：优先级改成「调用方传入 > pet_build 表里沉淀的 > 空」。
             #   原来只认表里的，导致 seer_build 的自动推断传不进来，
             #   和 seer_config_card 算出来的面板差 15（坑 25 的实例）。
-            view["team_skip"] = str(team_skip or "").strip() or (_own.get("team_skip") or "")
+            view["team_skip"] = (str(team_skip or "").strip()
+                                 or (_own.get("team_skip") or "")
+                                 # ★ 2026-11-25 鱼片：**统一按种族推断**。
+                                 #   以前这里留空 = 六项战队全点，而 seer_build 那条路径
+                                 #   会自动跳过非本攻 → 同一只孙悟空两条路径差 15
+                                 #   （3359 全加 vs 3344 跳过特攻）。六项和差一点的根源就在这。
+                                 or self.suggest_team_skip(name))
             view["soulmod"] = _own.get("soulmod") or ""
             _evs = str(_own.get("ev") or "").strip()
             # ★ 2026-11-04：pet_build 的 ev 支持「目标面板值」写法
@@ -1567,7 +1610,8 @@ class SeerKnowledge:
         #   上一版只改了专属分支（pet_build 有记录时走那条），
         #   谱尼/雷伊这类没记录的走通用分支，stat_view 根本没收到这个参数，
         #   于是 seer_build 比 seer_config_card 多算 15 点战队加成。
-        _ts = str(team_skip or "").strip() or view.get("team_skip") or ""
+        _ts = (str(team_skip or "").strip() or view.get("team_skip")
+               or self.suggest_team_skip(name))   # ★ 同上：通用分支也按种族推断
         view["team_skip"] = _ts
         view["stat"] = self.stat_view(
             petname, talent=talent, nature=nat, ev=ev,
@@ -2935,7 +2979,10 @@ class SeerKnowledge:
         # ④ 额外数值区：战队 +10/+15 + 年费全属性+10
         team_vals = dict(self._TEAM_MAX) if team else {}
         # 战队极差向：允许跳过某项（如「跳特攻」= 特攻不点）
-        _skip = {s.strip() for s in str(team_skip or "").replace("，", ",").split(",") if s.strip()}
+        # ★ 2026-11-25 鱼片：默认也按种族推断 —— 跟 build_view / seer_build 统一。
+        #   不统一的时候同一只精灵两条路径差 15（非本攻那点战队加成一边加一边不加）。
+        _ts = str(team_skip or "").strip() or self.suggest_team_skip(name)
+        _skip = {s.strip() for s in _ts.replace("，", ",").split(",") if s.strip()}
         _skip_keys = set()
         for _s in _skip:
             _k = self._CN2KEY.get(_s, _s)
@@ -3359,9 +3406,13 @@ class SeerKnowledge:
         flat: dict[str, int] = {}
         if team:
             flat = dict(self._TEAM_MAX)
+            # ★ 2026-11-25 鱼片：默认按种族推断要跳哪一项 ——
+            #   build_view / config_view / seer_build 全部走同一条规则，
+            #   否则同一只精灵的六项和会因为「非本攻那 15 点加不加」差一档。
+            _ts = str(team_skip or "").strip() or self.suggest_team_skip(name)
             _skip = {
                 s.strip()
-                for s in str(team_skip or "").replace("，", ",").split(",")
+                for s in _ts.replace("，", ",").split(",")
                 if s.strip()
             }
             for _s in _skip:
@@ -4346,12 +4397,31 @@ class SeerKnowledge:
         }
 
         # ① 俗称命中 → 进化链提示
+        #   ★ 2026-11-25 修：原来一律说「最新形态是它」—— 对「灭盖→#4766 灭战神决」这种
+        #     **外号指老形态**的情况就是说谎（该系最新是 #4947 不灭战魂，而 #4766 依然强势）。
+        #     判据：拿这只精灵自己的名字再查一遍形态排序，首位是它才算"最新/最高形态"。
         alias_hit = self.alias_lookup(key)
         if alias_hit and alias_hit == pid:
-            view["alias_chain_hint"] = (
-                f"〔进化链提示〕玩家说的「{key}」属于这条进化链，"
-                f"最新形态是「{pname}」(#{pid})，以下按最新形态作答。"
-            )
+            # ★ 判据用「系主名」= 名字里 `·` 之后那段（灭战神决·盖亚 → 盖亚）。
+            #   用 pname 自己查永远只匹配自己 → 判据失效（第一版就这么错了）。
+            _root = pname.split("·")[-1].split("・")[-1].strip() or pname
+            _plain = self.find_pets_plain(_root, limit=4)
+            _is_top = bool(_plain) and _plain[0][0] == pid
+            if _is_top:
+                view["alias_chain_hint"] = (
+                    f"〔进化链提示〕玩家说的「{key}」属于这条进化链，"
+                    f"最新形态是「{pname}」(#{pid})，以下按最新形态作答。"
+                )
+            else:
+                _top_txt = ""
+                if _plain and _plain[0][0] != pid:
+                    _tp, _tn = _plain[0]
+                    _top_txt = f"该系最新形态是「{_tn}」({_tp})；"
+                view["alias_chain_hint"] = (
+                    f"〔指代〕玩家说的「{key}」指的就是「{pname}」(#{pid})，"
+                    f"**不是**该系最新形态 —— {_top_txt}这一只本身有独立实战价值，"
+                    f"按它作答即可（要看最新形态请直接说名字）。"
+                )
 
         # ② 外号备注（社区梗来历 / 多义候选）
         try:
@@ -4776,7 +4846,15 @@ class SeerKnowledge:
     # 它们的赛尔语义与日常中文差别很大（例：之后=持续存在而非「接下来」；
     # 然后=无因果独立结算；以=因果关联，前不成立则后不执行）。模型若按日常
     # 语感读，结论会反。这里在返回原文时把命中的词连同官方解释一起给出。
-    _ANNOTATE_KINDS = {4: "语法", 5: "时点", 6: "通用效果"}
+    #: 原文里值得提示的术语只这三类（4 语法 / 5 时点 / 6 通用效果）。
+    #  ★ 2026-11-25：名字从 _EFFECTDES_KINDS 取，不再手写一遍 ——
+    #    原来这里 6 叫「通用效果」、_EFFECTDES_KINDS 里叫「规则名词」，
+    #    同一个 kind 空间两套名字，bot 说一种、文档说另一种（坑 25）。
+    #    ★ 注意：**类体内不能用推导式引用类变量**（`{k: _EFFECTDES_KINDS[k] for k in ...}`
+    #      会 NameError —— 推导式有自己的作用域，看不到类作用域），所以这里逐个写。
+    _ANNOTATE_KINDS = {4: _EFFECTDES_KINDS[4],
+                       5: _EFFECTDES_KINDS[5],
+                       6: _EFFECTDES_KINDS[6]}
     # 仅这些词值得提示（避免把「己方」「吸取」这类不易误解的词也堆进来）
     _ANNOTATE_WATCH = (
         # 多字词：语义与日常中文差得远，且不会误匹配

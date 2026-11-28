@@ -321,6 +321,11 @@ def _pet_names_in_db(data_dir: str, ids) -> dict[int, str]:
     if not ids:
         return {}
     cands = [
+        # ★ 2026-11-28：补上「data_dir 就是 plugin_data 根」这条 —— 插件运行时
+        #   `self._data_root = get_astrbot_plugin_data_path()` 给的就是根，
+        #   原来只试「子目录的兄弟目录」和「data_dir 里直接有」，根传进来两条都落空
+        #   → 精灵 id 一个名字都翻不出来，而且**不报错**（只是显示成 id），最难发现。
+        Path(data_dir) / "astrbot_plugin_seer_info" / "seerapi.sqlite",
         Path(data_dir).parent / "astrbot_plugin_seer_info" / "seerapi.sqlite",
         Path(data_dir) / "seerapi.sqlite",
     ]

@@ -20,6 +20,22 @@ recv 4549   [0, N, 物品ID, 数量, ...]  → **成功**，同步立刻回；�
 recv 8015   [0, 提示ID]        → **异步**，2~3 秒后才到
 ```
 
+**★ 2026-11-28 实测补充：获得「精灵」时 4549 的形状不一样**（在 bot 服务号 945266209
+上换嗒啦啦码 `5BMMVEXA0JGYEE2E`，一次成功，样本存在 `_re/redeem样本-20261128-精灵包.txt`）：
+
+```
+recv 4549 = [0, 0, 1795819246, 4760, 0, 0, 0, 0]
+                  └─ 时间戳 ─┘  └ 4760 = 嗒啦啦 ┘  └ 全 0 ┘
+```
+
+**没有"数量"字段** —— 所以 `(id, qty)` 那套扫描永远抠不出精灵
+（时间戳 17 亿超出 id 上限、`(4760, 0)` 的数量又是 0）。
+识别靠形状：`[0, 0, >1e9 的时间戳, 正数 id, 全 0]`，再拿库核对「这 id 真是精灵」。
+见 `seer_redeem._pick_pet_grant`。
+
+同一次还收到 `8015[0, 300]` —— 这是「**成功也会带 300**」的第三个实证
+（前两次 2026-11-22）。再次说明：**300 绝不能当失败判据**。
+
 ★ **判成功只看 `4549`，别看 `8015`**。2026-11-22 两次实测：
 - 成功那两次，`4549` 都到了；其中一次**同时还来了一条 `8015[0,300]`**
   （兑换后跟着的别的提示，不是兑换结果）
@@ -153,6 +169,14 @@ def _pick_items(u: list[int]) -> list[tuple[int, int]]:
     2026-11-22 实测：`300066`/`300917` = 「通用刻印激活水晶」/「全能抗性转化晶石-橙」，
     和一个物品那次抠出的 `40817` 都对得上背包里的东西。
 
+    ★ 2026-11-28：**这里故意不放宽到小 id**。想过把下限从 1000 降到 1 来捞皮肤
+      （`pet_skin.id` 只到 893），但验了一遍就否了：
+      `[0,0,0,0,1,500,1,0,0,0]` 这种 body 里，`1` 会被当成 id、`500` 当成数量，
+      得到 `(1,500)` —— **错位**。同一形状下 `(id=500,qty=1)` 和 `(id=1,qty=500)`
+      在字节层面根本分不开（跟 `(40817,1)` 是同一个模板）。
+      所以小 id 走另一条路：`seer_redeem._pick_small_ids()` 拿**库里的真实 id**去反查，
+      只有「库里真有这个 id」才认。纯函数这边保持「宁缺勿错」。
+
     Args:
         u: `headless.u32s(4549 的 body)` 的结果。
 
@@ -215,6 +239,38 @@ def resolve_names(ids, db: "str | Path | None" = None) -> dict:
         for tid, name, desc in con.execute(
                 f"select id, name, coalesce(desc,'') from mintmark where id in ({q})", ids):
             out[tid] = {"name": name, "from": "mintmark", "desc": desc}
+        # ★ 2026-11-28 加：**皮肤**兑换码给的可能不是"物品 id"，而是 `pet_skin.id`
+        #   （id=1 漆墨白羽·米瑞斯 / 3 黯灭锁魂·白炎，共 893 条）。
+        #   只查 item/mintmark 的话，皮肤一律显示「未知物品」。
+        #   为什么放在**最后**、且只查前两张表没命中的 id：两者 id 空间会撞
+        #   （item id=1 = "赛尔宇宙流通的货币"，pet_skin id=1 = 皮肤），
+        #   物品语义优先，皮肤只做兜底。
+        rest = [i for i in ids if i not in out]
+        if rest:
+            q2 = ",".join("?" * len(rest))
+            rows = list(con.execute(
+                f"select id, name, coalesce(pet_id, 0) from pet_skin where id in ({q2})", rest))
+            # 顺手把这皮肤挂在哪只精灵上带出来 —— 回话里写「精灵 嗒啦啦」，用户一眼能对
+            pids = [r[2] for r in rows if r[2]]
+            pnames: dict = {}
+            if pids:
+                q4 = ",".join("?" * len(pids))
+                pnames = dict(con.execute(
+                    f"select id, name from pet where id in ({q4})", pids))
+            for tid, name, pid in rows:
+                out[tid] = {"name": name, "from": "pet_skin",
+                            "pet": pnames.get(pid, "") or "",
+                            "desc": "皮肤（按皮肤表兜底匹配，同号若有物品则可能是那个物品）"}
+        # ★ 2026-11-28 再加一层：**精灵** —— 兑换码也可能直接送精灵（`pet.id` 1..4959）。
+        #   放在最后：`pet.id` 和 `pet_skin.id` 都在小整数区间，撞号没法消歧，
+        #   所以只当兜底，且话术里必须写「疑似」（见 seer_redeem._fmt_items）。
+        rest2 = [i for i in ids if i not in out]
+        if rest2:
+            q3 = ",".join("?" * len(rest2))
+            for tid, name in con.execute(
+                    f"select id, name from pet where id in ({q3})", rest2):
+                out[tid] = {"name": name, "from": "pet",
+                            "desc": "精灵（按精灵表兜底匹配，同号若有物品/皮肤则可能是那个）"}
     finally:
         con.close()
     return out

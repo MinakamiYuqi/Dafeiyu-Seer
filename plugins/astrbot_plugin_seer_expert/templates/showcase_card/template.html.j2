@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #0d1226;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    display: inline-block;
+    padding: 18px 20px 20px;
+    background: linear-gradient(160deg, #131a35 0%, #0d1226 100%);
+  }
+
+  .head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .head .id { font-size: 25px; font-weight: 700; color: #e8ecf8; letter-spacing: .5px; }
+  .head .id b { color: #6eaaff; }
+  .head .meta { font-size: 12px; color: #8f9cbf; }
+
+  .note {
+    font-size: 11px; color: #6f7ea8; margin-bottom: 12px;
+    padding-left: 2px;
+  }
+  .note b { color: #b9c4e0; font-weight: 600; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, 448px); gap: 12px; }
+
+  .card {
+    background: linear-gradient(170deg, #1c2850 0%, #16203e 100%);
+    border: 1.5px solid #3a4e8c;
+    border-radius: 12px;
+    padding: 11px 12px 12px;
+  }
+
+  .top { display: flex; gap: 11px; align-items: flex-start; }
+  .avatar {
+    width: 88px; height: 88px; flex: 0 0 88px;
+    border-radius: 9px;
+    background: radial-gradient(circle at 50% 40%, #243259 0%, #16203e 72%);
+    border: 1px solid #3a4e8c;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .avatar img { width: 84px; height: 84px; object-fit: contain;
+                image-rendering: -webkit-optimize-contrast; }
+  .avatar .ph { font-size: 10px; color: #5a6a99; }
+
+  .idbox { flex: 1; min-width: 0; }
+  .nm { font-size: 17px; font-weight: 700; color: #eef2ff;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 穿了皮肤的标记（2026-11-28）：头像此时用的是皮肤资源 1400xxx */
+  .skin-tag {
+    font-size: 10px; font-weight: 700; color: #ffd666;
+    background: #0d1226cc; border: 1px solid #ffd66677;
+    border-radius: 4px; padding: 1px 5px; margin-left: 5px;
+    vertical-align: middle;
+  }
+  .sub { font-size: 11px; color: #8f9cbf; margin-top: 2px; }
+  .chips { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .chip {
+    font-size: 11px; font-weight: 700; color: #ffd666;
+    background: #ffd6661a; border: 1px solid #ffd66655;
+    border-radius: 4px; padding: 1px 6px;
+  }
+  .chip.nat { color: #6eaaff; background: #6eaaff1a; border-color: #6eaaff55; }
+  .ndes { font-size: 10px; color: #7f8db5; margin-top: 5px; }
+
+  .evs { display: flex; gap: 5px; margin-top: 9px; flex-wrap: wrap; align-items: center; }
+  .ev {
+    font-size: 10px; color: #6f7ea8;
+    background: #0d122666; border: 1px solid #2b3a66;
+    border-radius: 4px; padding: 1px 5px;
+  }
+  .ev b { font-weight: 700; margin-left: 3px; color: #8f9cbf; }
+  .ev.on { color: #b9c4e0; border-color: #3a4e8c; }
+  .ev.on b { color: #6eaaff; }
+  .evtotal { font-size: 10px; color: #6f7ea8; margin-left: 3px; }
+
+  .marks { margin-top: 9px; display: flex; flex-direction: column; gap: 4px; }
+  .mk {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 11px; color: #dfe6f8;
+    background: #0d122666; border-radius: 5px; padding: 3px 7px;
+  }
+  .mk .slot {
+    flex: 0 0 20px; text-align: center;
+    font-size: 10px; font-weight: 700; color: #1a1f33;
+    background: #6eaaff; border-radius: 3px;
+  }
+  .mk.off .slot { background: #2b3a66; color: #6f7ea8; }
+  .mk .mname { flex: 1; }
+  .mk.off .mname { color: #5a6a99; }
+  .mk .mlv { font-size: 10px; color: #ffd666; font-weight: 700; }
+  .mk .gem {
+    font-size: 10px; color: #8fd4ff;
+    background: #8fd4ff1a; border-radius: 3px; padding: 0 4px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <div class="id">米米号 <b>{{ target }}</b></div>
+    <div class="meta">个人资料页展示位 · {{ time }}</div>
+  </div>
+  <div class="note">
+    <b>这 4 只是他个人主页展示的精灵，不是对战 12 格阵容。</b>
+    41298 不含套装/称号/战队，所以这里只列配装输入，<b>不给最终面板六项</b>。
+  </div>
+
+  <div class="grid">
+    {% for c in cards %}
+    <div class="card">
+      <div class="top">
+        <div class="avatar">
+          {% if c.head %}<img src="{{ c.head }}" alt="">{% else %}<span class="ph">无头像</span>{% endif %}
+        </div>
+        <div class="idbox">
+          <div class="nm">{{ c.name }}{% if c.has_skin %} <span class="skin-tag">皮</span>{% endif %}</div>
+          <div class="sub">#{{ c.pid }} · Lv{{ c.lv }}{% if c.base %} · 种族 {{ c.base|sum }}{% endif %}</div>
+          <div class="chips">
+            <span class="chip">天赋 {{ c.dv }}</span>
+            <span class="chip nat">{{ c.nature }}</span>
+          </div>
+          {% if c.nature_des %}<div class="ndes">{{ c.nature_des }}</div>{% endif %}
+        </div>
+      </div>
+
+      <div class="evs">
+        {% for e in c.evs %}<span class="ev{% if e.v %} on{% endif %}">{{ e.label }}<b>{{ e.v }}</b></span>{% endfor %}
+        <span class="evtotal">合计 {{ c.ev_total }}</span>
+      </div>
+
+      <div class="marks">
+        {% for m in c.marks %}
+        <div class="mk{% if m.empty %} off{% endif %}">
+          <span class="slot">{{ m.slot }}</span>
+          <span class="mname">{{ m.name }}</span>
+          {% if not m.empty %}<span class="mlv">Lv{{ m.lv }}</span>{% endif %}
+          {% if m.gem %}<span class="gem">{{ m.gem }}</span>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+</body>
+</html>

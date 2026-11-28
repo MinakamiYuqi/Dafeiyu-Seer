@@ -90,11 +90,47 @@
 
   /* 皮肤角标 */
   .skin-tag {
-    position: absolute; top: 6px; right: 6px;
     font-size: 9px; color: #ffd666;
-    background: #ffd66622; border: 1px solid #ffd66677;
+    background: #0d1226cc; border: 1px solid #ffd66677;
     border-radius: 4px; padding: 1px 4px;
   }
+
+  /* 刻印数：三个小竖条，装了几颗亮几颗（2026-11-28）
+     ★ 只画**数量** —— 41635 给的是刻印实例 ID，推不出是哪颗刻印，
+       所以别在这儿写名字，写了就是编。 */
+  .mark-tag {
+    position: absolute; right: 7px; bottom: 61px;
+    display: flex; gap: 2px; padding: 2px 3px;
+    background: #0d1226cc; border-radius: 4px;
+    border: 1px solid #3a4e8c66;
+  }
+  .mark-tag i {
+    width: 4px; height: 8px; border-radius: 1px; background: #3a4e8c;
+  }
+  .mark-tag i.on { background: #6eaaff; box-shadow: 0 0 4px #6eaaffaa; }
+
+  /* 巅峰池角标（2026-11-28）：限2 红 / 限3 橙 / 专家紫 / 大师蓝。
+     池判定在 db.pool_search，这里只显示。放左上角，避开右上角的「皮」。 */
+  /* 巅峰池角标（2026-11-28，照参考图）：左上黄数字=大师竞技点数；右上徽章=限2(红)/限3(紫)。
+     池判定在 db._pool_rows，这里只显示。专家池不画。 */
+  .pool-cost {
+    position: absolute; top: 6px; left: 6px;
+    min-width: 38px; text-align: center;
+    font-size: 22px; font-weight: 800; color: #ffd666;
+    background: #0d1226f0; border: 1.5px solid #ffd66688;
+    border-radius: 7px; padding: 0 7px; line-height: 29px;
+    box-shadow: 0 2px 6px #0008;
+  }
+  .tags-tr { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; align-items: center; }
+  .ptag {
+    min-width: 26px; height: 26px; display: inline-flex;
+    align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 800; color: #fff;
+    border-radius: 6px; box-shadow: 0 2px 6px #0008;
+    border: 1.5px solid #ffffff33;
+  }
+  .ptag.ban2 { background: #e5484d; }
+  .ptag.ban3 { background: #8b5cf6; }
 </style>
 </head>
 <body>
@@ -114,7 +150,12 @@
         <div class="avatar">
           {% if p.head %}<img src="{{ p.head }}" alt="">{% else %}<span class="ph">无头像</span>{% endif %}
         </div>
-        {% if p.skinId and p.skinId < 100000 %}<div class="skin-tag">皮</div>{% endif %}
+        {% if p.pool_cost %}<div class="pool-cost">{{ p.pool_cost }}</div>{% endif %}
+        <div class="tags-tr">
+          {% for b in p.pool_bans %}<span class="ptag {{ b.cls }}" title="{{ b.title }}">{{ b.txt }}</span>{% endfor %}
+          {% if p.skinId and p.skinId < 100000 %}<span class="skin-tag">皮</span>{% endif %}
+        </div>
+        {% if p.marks %}<div class="mark-tag">{% for i in range(3) %}<i class="{% if i < p.marks %}on{% endif %}"></i>{% endfor %}</div>{% endif %}
         <div class="bar">
           <div class="row1">
             <span class="lv">Lv.{{ p.level }}</span>
@@ -138,7 +179,12 @@
         <div class="avatar">
           {% if p.head %}<img src="{{ p.head }}" alt="">{% else %}<span class="ph">无头像</span>{% endif %}
         </div>
-        {% if p.skinId and p.skinId < 100000 %}<div class="skin-tag">皮</div>{% endif %}
+        {% if p.pool_cost %}<div class="pool-cost">{{ p.pool_cost }}</div>{% endif %}
+        <div class="tags-tr">
+          {% for b in p.pool_bans %}<span class="ptag {{ b.cls }}" title="{{ b.title }}">{{ b.txt }}</span>{% endfor %}
+          {% if p.skinId and p.skinId < 100000 %}<span class="skin-tag">皮</span>{% endif %}
+        </div>
+        {% if p.marks %}<div class="mark-tag">{% for i in range(3) %}<i class="{% if i < p.marks %}on{% endif %}"></i>{% endfor %}</div>{% endif %}
         <div class="bar">
           <div class="row1"><span class="lv">Lv.{{ p.level }}</span></div>
           <div class="nm">{{ p.name }}</div>

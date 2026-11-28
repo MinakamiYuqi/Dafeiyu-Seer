@@ -37,6 +37,7 @@ import hashlib
 import logging
 import os
 import shutil
+import socket
 import tempfile
 import time
 
@@ -77,7 +78,37 @@ ALIAS_MIN_BYTES = 30 * 1024   # 实际约 52KB，低于 30KB 视为残缺
 BACKUP_KEEP = 5                            # 每个库最多保留几份 .bak
 
 
+_SYNC_PROXY_DEFAULT_PORT = 7890   # 本机 Clash Party 的 HTTP 口（与 main.py:_PROXY_PORT 一致）
+
+
+def _sync_proxy() -> str:
+    """github.com 直连不通时走本机代理；本机没代理就返回空串（保持直连）。
+
+    2026-11-24 十六号鱼：aiohttp **不读系统代理**，所以 main.py 里的「代理守护」
+    即便把 Clash 拉起来了，同步请求照样走直连 → github releases 20 秒超时 →
+    每小时同步一次失败一次（日志 `取远端指纹失败（ClientConnectorError）`）。
+    这里显式探测本地代理端口，探测不到就不设代理，保证在别人没有 Clash 的机器上
+    行为不变（直连）。探测超时 0.2 秒，一小时一次，可忽略。
+
+    环境变量 SEER_SYNC_PROXY 可覆盖：
+        未设置 → 自动探测（默认行为）
+        "http://..." → 强制使用该代理
+        ""（空串）→ 强制直连
+    """
+    override = os.environ.get("SEER_SYNC_PROXY")
+    if override is not None:
+        return override.strip()
+    try:
+        with socket.create_connection(("127.0.0.1", _SYNC_PROXY_DEFAULT_PORT), timeout=0.2):
+            return f"http://127.0.0.1:{_SYNC_PROXY_DEFAULT_PORT}"
+    except OSError:
+        return ""
+
+
 def _session() -> aiohttp.ClientSession:
+    proxy = _sync_proxy()
+    if proxy:
+        return aiohttp.ClientSession(headers=HEADERS, proxy=proxy)
     return aiohttp.ClientSession(headers=HEADERS)
 
 

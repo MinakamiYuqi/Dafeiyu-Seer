@@ -266,6 +266,52 @@ def _parse_roster(body: bytes) -> dict:
     }
 
 
+def mintmark_count(p: dict) -> int:
+    """这只精灵装了几颗刻印。
+
+    ★ 41635 的三个刻印槽给的是**实例 ID**，同一颗宝石可以装在好几个号上，
+      反推不出是哪颗刻印（实证文档有更正：实例值高 16 位相同 ≠ 同款）。
+      所以只数「非 0 槽位个数」，名字一个字都不许猜。
+    """
+    return sum(1 for m in (p.get("mintmarks") or []) if int(m or 0))
+
+
+def _attach_names(roster: dict) -> None:
+    """给 roster 里每只补一个 `name` —— 文字回执要能复述「出战/待命是谁」。
+
+    渲染那条路自己走 `_lookup_factory`（还要皮肤资源 + 三层回退），这里只要名字，
+    所以单独一条批量 SQL；别为了 12 个名字把整套皮肤链拖起来。
+    查不到就不写，`format_roster` 退化成 `#pid`。
+    """
+    pets = roster.get("pets") or []
+    pids = sorted({int(p["id"]) for p in pets if p.get("id")})
+    if not pids:
+        return
+    try:
+        import sqlite3
+        con = sqlite3.connect(
+            "file:" + str(_seerapi_path()).replace("\\", "/") + "?mode=ro", uri=True)
+    except Exception:      # noqa: BLE001  定位不到实例/库 → 名字缺失，不影响主流程
+        return
+    try:
+        names: dict[int, str] = {}
+        for i in range(0, len(pids), 400):
+            chunk = pids[i:i + 400]
+            marks = ",".join("?" * len(chunk))
+            for pid, nm in con.execute(
+                    "select id, name from pet where id in (" + marks + ")", chunk):
+                if nm:
+                    names[int(pid)] = nm
+        for p in pets:
+            nm = names.get(int(p["id"]))
+            if nm:
+                p["name"] = nm
+    except Exception:      # noqa: BLE001
+        pass
+    finally:
+        con.close()
+
+
 # ══════════════════════════════════════════════════════════
 # 工具 1：查战绩
 # ══════════════════════════════════════════════════════════
@@ -349,7 +395,8 @@ def format_pvp(data: dict) -> str:
 def query_roster_sync(target: int, account: str | None = None,
                       password: str | None = None, *,
                       want_image: bool = True,
-                      image_dir: str | None = None) -> dict:
+                      image_dir: str | None = None,
+                      pool_of=None) -> dict:
     """只查 12 只阵容（含渲染图）。
 
     返回:
@@ -372,6 +419,7 @@ def query_roster_sync(target: int, account: str | None = None,
         reader = _Reader(sock)
         sock.sendall(h.pack(41635, uid, struct.pack(">I", target), ser))
         out["roster"] = _parse_roster(reader.response(41635, timeout=8.0))
+        _attach_names(out["roster"])      # 文字回执要复述名字（2026-11-28 补）
 
         # 套装 / 独立部件 / 称号 —— 同一条连接顺手查完，不额外登录
         clothes: list[tuple[int, int]] = []
@@ -399,7 +447,7 @@ def query_roster_sync(target: int, account: str | None = None,
 
     if want_image and out["roster"].get("pets"):
         try:
-            out["image"] = _render(target, out["roster"], image_dir)
+            out["image"] = _render(target, out["roster"], image_dir, pool_of=pool_of)
         except Exception as e:
             out.setdefault("warnings", []).append(f"渲染失败: {e}")
     return out
@@ -586,7 +634,7 @@ def _prune_cache(out_dir: str, keep: int = 60) -> None:
         pass
 
 
-def _render(target: int, roster: dict, image_dir: str | None) -> str:
+def _render(target: int, roster: dict, image_dir: str | None, pool_of=None) -> str:
     from .render_roster_card import render_roster_to_file
 
     lookup, seer = _lookup_factory(roster)
@@ -595,7 +643,8 @@ def _render(target: int, roster: dict, image_dir: str | None) -> str:
         out_dir = image_dir or os.path.join(str(_HERE), "cache", "roster")
         os.makedirs(out_dir, exist_ok=True)
         out = os.path.join(out_dir, f"roster_{target}_{int(time.time())}.png")
-        asyncio.run(render_roster_to_file(payload, lookup=lookup, out_path=out))
+        asyncio.run(render_roster_to_file(payload, lookup=lookup, out_path=out,
+                                          pool_of=pool_of))
         _prune_cache(out_dir)
         return out
     finally:
@@ -605,10 +654,11 @@ def _render(target: int, roster: dict, image_dir: str | None) -> str:
 async def query_roster_async(target: int, account: str | None = None,
                              password: str | None = None, *,
                              want_image: bool = True,
-                             image_dir: str | None = None) -> dict:
+                             image_dir: str | None = None,
+                             pool_of=None) -> dict:
     return await asyncio.to_thread(
         query_roster_sync, target, account, password,
-        want_image=want_image, image_dir=image_dir,
+        want_image=want_image, image_dir=image_dir, pool_of=pool_of,
     )
 
 
@@ -616,7 +666,10 @@ def format_roster(data: dict) -> str:
     """阵容文字（配图用的简短说明）。
 
     带上套装 / 独立部件 / 称号 —— 这三样才是「这个号现在什么状态」缺的部分。
+    以及出战/待命的**精灵名清单 + 每只装了几颗刻印**（2026-11-28 补）。
     ★ 查不到的项**整行不出现**，不要写「未获取/未知」，否则模型会自己补话。
+    ★ 刻印只数**个数**（`印2/3`）：41635 给的是刻印实例 ID，推不出是哪颗，
+      别在文字里猜名字。
     """
     if data.get("error"):
         return f"查询 {data.get('target')} 阵容失败：{data['error']}"
@@ -639,6 +692,12 @@ def format_roster(data: dict) -> str:
 
     lines.append(f"共 {r.get('count', 0)} 只（出战 {len(r.get('attack') or [])} / "
                  f"待命 {len(r.get('standby') or [])}）")
+    for pets, prefix in ((r.get("attack") or [], "出战"), (r.get("standby") or [], "待命")):
+        if not pets:
+            continue
+        parts = [f"{p.get('name') or ('#' + str(p.get('id')))} 刻印{mintmark_count(p)}/3"
+                 for p in pets]
+        lines.append(f"{prefix}：{'、'.join(parts)}")
     return "\n".join(lines)
 
 

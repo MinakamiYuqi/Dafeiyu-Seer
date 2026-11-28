@@ -35,6 +35,7 @@ from .pet_config_meta import (
     merge_meta,
     parse_upload_arg,
 )
+from .pet_config_meta import _now as meta_now        # set_meta 要自己写 updated_at
 from .pet_config_meta import loads as meta_loads
 from .pet_config_meta import dumps as meta_dumps
 
@@ -679,3 +680,67 @@ class PetConfigHandler:
             f"✅已更新【{pet.name}（{pet_id}）】第 {target.index} 套配置的备注\n"
             + "\n".join(meta.lines())
         )
+
+    # ------------------------------------------------------------------ #
+    # 按序号改署名 / 删一套（2026-11-28 加）
+    # ------------------------------------------------------------------ #
+    # ★ 为什么不能复用 remark()：
+    #   remark 里 `作者:X` **既是定位条件又是新值**（先按作者名找 target、
+    #   再把 author 写成 X）。所以「把 A 的署名改成 B」永远匹配不到 ——
+    #   B 还不在现有作者列表里。群友想换署名就是死路，bot 只能说"删了重投"。
+    #   这里按**序号**定位，改什么由参数决定，两者彻底分开。
+
+    def set_meta(self, pet_id: int, index: int, *, author: str | None = None,
+                 note: str | None = None) -> ConfigMeta | None:
+        """按序号改某一套的作者/备注（只写 json，不动图片）。找不到返回 None。
+
+        ★ 2026-11-29（bot 反馈）：`None` = **不动这一项**，`""` = **清空这一项**。
+          别用 `merge_meta()` —— 它内部是 `note or base.note`，空串会被当成"没传"，
+          于是「把备注清掉」永远做不到（只能删整套重投）。这里显式按 None/"" 区分。
+        """
+        target = next((v for v in self.variants(pet_id) if v.index == int(index)), None)
+        if target is None:
+            return None
+        base = target.meta
+        meta = ConfigMeta(
+            author=base.author if author is None else author,
+            note=base.note if note is None else note,
+            uploader=base.uploader,
+            updated_at=meta_now(),
+        )
+        folder = self._pet_dir(pet_id)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{int(index)}.json").write_text(meta_dumps(meta), encoding="utf-8")
+        return meta
+
+    def delete_variant(self, pet_id: int, index: int) -> ConfigMeta | None:
+        """删掉某一套（图 + json），把后面的序号整体前移，保证 1..N 连续。
+
+        返回被删那套的**原 ConfigMeta**（署名 + 备注，方便调用方回显核对）；
+        找不到这套时返回 None。
+        ★ 必须重排：不挪的话删掉第 2 套会剩 1、3，查询显示成「第 1/2 套」和「第 3/2 套」。
+        """
+        variants = self.variants(pet_id)
+        target = next((v for v in variants if v.index == int(index)), None)
+        if target is None:
+            return None
+        removed = target.meta
+        folder = self._pet_dir(pet_id)
+
+        # 升序前移：先处理小的，空位总是出现在比它更小的位置，不会覆盖还没搬的
+        for v in [v for v in variants if v.index > int(index)]:
+            new_index = v.index - 1
+            for suffix in SUFFIXES:
+                old = folder / f"{v.index}{suffix}"
+                if old.is_file():
+                    old.replace(folder / f"{new_index}{suffix}")
+            old_meta = folder / f"{v.index}.json"
+            if old_meta.is_file():
+                old_meta.replace(folder / f"{new_index}.json")
+
+        # 尾部残留（原来最大那套已经搬走了）一并清掉
+        last = max((v.index for v in variants), default=int(index))
+        for suffix in SUFFIXES:
+            (folder / f"{last}{suffix}").unlink(missing_ok=True)
+        (folder / f"{last}.json").unlink(missing_ok=True)
+        return removed

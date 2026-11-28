@@ -9,6 +9,7 @@ import os
 import asyncio
 import os
 import shutil
+import threading
 import time
 from datetime import datetime
 
@@ -19,8 +20,10 @@ from astrbot.core.message.components import Image as ImageComp
 from astrbot.core.utils.astrbot_path import get_astrbot_plugin_data_path
 
 from .db import SeerKnowledge
-from .data_sync import sync_all as sync_data
-from .manual_sync import fetch_icons, sync as sync_manual
+# ★ 2026-11-25：data_sync / manual_sync / render_card 都**不在顶层导入**了 ——
+#   它们合计 ~2.4 秒（实测 render_card 801ms、data_sync 505ms，首次还会更贵），
+#   全压在 AstrBot 启动路径上纯属浪费：同步是后台任务、出图是用户点了才跑。
+#   改成「用到时再 import」（惰性），启动立刻省 2 秒左右。
 from .focus import clear_focus, is_active as focus_is_active, set_focus
 from .formula import estimate, explain, explain_settle, settle, combo_damage, explain_combo
 
@@ -59,6 +62,11 @@ def _parse_span_spec(spec: str, *, lo: int = 1, hi: int = 400,
 class SeerExpertPlugin(Star):
     def __init__(self, context: Context, config: AstrBotConfig | dict | None = None):
         super().__init__(context)
+        # ★ 2026-11-25：启动耗时打点。鱼片说「最近重启有点慢」，
+        #   日志里插件加载完到"代理守护已启动"之间有 11 秒无输出，
+        #   分不清是 SeerKnowledge 连接慢（61MB seerapi）、render_card 导入慢、
+        #   还是 create_task 首次调度慢。先打点，下一次重启就能直接读出来，别再猜。
+        _t0 = time.time()
         self.cfg = config or {}
         data_root = get_astrbot_plugin_data_path()
         self.data_dir = os.path.join(data_root, PLUGIN_NAME)
@@ -81,23 +89,18 @@ class SeerExpertPlugin(Star):
         # 配置图缓存：会话 key → 上一次生成用的全部参数（供 seer_config_tweak 增量修改）
         self._config_cache: dict[str, dict] = {}
         self.kb = SeerKnowledge(str(seer_path), os.path.join(self.data_dir, "kb.sqlite"))
+        _t_kb = time.time()
         self._data_root = get_astrbot_plugin_data_path()
 
         # ★ 2026-11-16：把「真实存在」的 icon_assets 告诉 render_card。
         #   不能用 get_astrbot_plugin_data_path() 拼 —— 实测在 cwd=实例根 时
         #   它返回 实例/data/plugin_data（真实是 实例/core/data/plugin_data）。
         #   seer_path 是能读到 seerapi.sqlite 的绝对路径，同目录就是 icon_assets。
-        try:
-            from .render_card import set_icon_root
-
-            _icon_root = os.path.join(os.path.dirname(os.path.abspath(seer_path)), "icon_assets")
-            if os.path.isdir(_icon_root):
-                set_icon_root(_icon_root)
-                logger.info(f"[赛尔配置图] 图标目录：{_icon_root}")
-            else:
-                logger.warning(f"[赛尔配置图] 图标目录不存在，本地缓存不生效：{_icon_root}")
-        except Exception as exc:  # noqa: BLE001
-            logger.warning(f"[赛尔配置图] 注入图标目录失败：{exc}")
+        # ★ 2026-11-25：图标目录改**惰性设置**（见 _ensure_icon_root）。
+        #   原先这里 `from .render_card import set_icon_root` —— 一 import 就把整个
+        #   render_card 拉进来（实测 1.9 秒），而它只在「出配置图」时才用得到。
+        #   移到首次出图前，启动直接省下这 1.9 秒。
+        self._icon_root_ready = False
 
         # ★ 2026-11-16：启动时打一行代码版本，省得以后反复怀疑「到底重启没有」。
         #   改完代码 → 同步实例 → 重启，这一行的 mtime 必须变；
@@ -145,6 +148,33 @@ class SeerExpertPlugin(Star):
             self._data_sync_task = asyncio.create_task(self._data_sync_loop())
         except Exception as exc:  # noqa: BLE001
             logger.debug(f"[手册同步] 定时任务启动失败: {exc}")
+        logger.info(
+            f"[赛尔启动] 插件初始化 {(time.time() - _t0) * 1000:.0f} ms"
+            f"（知识库连接 {( _t_kb - _t0) * 1000:.0f} ms，其余为 import/建目录/后台任务）"
+        )
+
+    def _ensure_icon_root(self) -> None:
+        """首次出配置图前才导入 render_card 并设置图标目录。
+
+        ★ 2026-11-25：从 __init__ 挪出来。`from .render_card import set_icon_root`
+          实测要 1.9 秒（它连带 import PIL/字体/绘制一堆），而启动阶段根本不用出图。
+          只做一次（_icon_root_ready 记号），失败也不影响出图（只是没有本地图标缓存）。
+        """
+        if getattr(self, "_icon_root_ready", False):
+            return
+        self._icon_root_ready = True
+        try:
+            from .render_card import set_icon_root
+
+            _root = os.path.join(os.path.dirname(os.path.abspath(self.kb.seer_path)),
+                                 "icon_assets")
+            if os.path.isdir(_root):
+                set_icon_root(_root)
+                logger.info(f"[赛尔配置图] 图标目录：{_root}")
+            else:
+                logger.warning(f"[赛尔配置图] 图标目录不存在，本地缓存不生效：{_root}")
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"[赛尔配置图] 注入图标目录失败：{exc}")
 
     # ---------------- 手册库定时同步 ----------------
     # 背景（2026-11-06）：manual_db 由 manual_sync.sync() 从「火の辞典」拉取，
@@ -167,6 +197,7 @@ class SeerExpertPlugin(Star):
         while True:
             try:
                 db_dir = os.path.join(self.data_dir, "manual_db")
+                from .manual_sync import sync as sync_manual   # 惰性导入，别压启动
                 res = await sync_manual(db_dir)
                 bad = [
                     f"{k}={v}" for k, v in res.items()
@@ -204,6 +235,7 @@ class SeerExpertPlugin(Star):
                 # plugin_data/astrbot_plugin_seer_info/ 下（见 __init__ 的 candidates），
                 # 用 self.data_dir 会下到 expert 目录，下完也没人读。
                 seer_dir = os.path.dirname(os.path.abspath(self.kb.seer_path))
+                from .data_sync import sync_all as sync_data   # 惰性导入，别压启动
                 res = await sync_data(seer_dir)
                 for k, v in res.items():
                     if any(x in v for x in ("failed", "失", "未通过", "丢弃", "跳过")):
@@ -1103,6 +1135,27 @@ class SeerExpertPlugin(Star):
             # 下沉后底座从 2193 字降到 ~1360 字，简单问句一条都不命中。
             # 判断用完整 message_str：msg 被截到 300 字，长消息会漏判。
             _full = getattr(event, "message_str", "") or ""
+
+            # ★ 2026-11-25 鱼片：**判据看群友怎么说**，不靠工具里硬拦。
+            #   说了「生成 / 算一张 / 画 / 按刻印算」→ 他要的是现算，走 seer_config_card；
+            #   只是问「XX 怎么配 / 有没有配置图」→ 优先发群友投稿（seer_player_config）。
+            _cfgw = ("配置", "配装", "怎么配", "配置图", "面板图", "抄作业", "怎么搭")
+            _genw = ("生成", "算一张", "算一下", "帮我算", "画一张", "画个", "按刻印")
+            if any(k in _full for k in _cfgw):
+                if any(k in _full for k in _genw):
+                    parts.append(TextPart(text=(
+                        "【配置：他要你算】群友话里有「生成/算/画/按刻印」这类字眼 → 他要的是"
+                        "**你现算的数值图**，直接调 seer_config_card 生成；不用先发群友投稿截图。"
+                    )))
+                else:
+                    parts.append(TextPart(text=(
+                        "【配置：先看投稿】群友只是问「怎么配 / 有没有配置图 / 抄作业」→ "
+                        "**先调 seer_player_config**。它回「有 N 套投稿」时，**必须把清单转述给群友、"
+                        "等他说「看第 N 套」再发图；这一次回答里不要自己再算一张**"
+                        "（2026-11-25 实测：问「奥斯卡配置」时它直接按最新形态算了一张，"
+                        "等群友提醒才去查投稿 —— 别抢答）。只有它回「没有投稿」时才自己算。"
+                        "（投稿是别人的实拍截图，config_card 是你按刻印算的，别混着说。）"
+                    )))
 
             if any(k in _full for k in ("血色", "战之狂热", "战刀", "炸盾", "碎盾", "英卡洛斯")):
                 parts.append(TextPart(text=(
@@ -3834,8 +3887,10 @@ class SeerExpertPlugin(Star):
         Args:
             name(string): 精灵名
             preset(string): 方向，可选 爆攻 / 爆体 / 爆盾 / 高速 / 双刃。
-                **留空=自动**：有手工调过的专属配装就用它，没有才按流派默认爆体。
-                显式传值 = 强制按该方向重挑刻印（和 seer_mint 同一套语义）。
+                **留空=自动**：有手工调过的专属配装（pet_build）就用它，没有才按流派默认。
+                「爆体 / 体力 / 血量 / 耐久 / 满体」也**算没指定方向**（默认值，不代表用户真要爆体）。
+                用户**明确**要某个方向、而这只又有专属配装时，传「按爆体」「强制高速」——
+                「按 / 强制」开头会强制走预设表，否则会被专属配装顶掉。
             vs(string): 对线特化。留空=通用；phys=极限抗物理；spec=极限抗特殊
             talent(int): 天赋，满个体 31
             nature(string): 性格。留空按预设自动选（物攻向爆攻=固执、爆盾=顽皮等）
@@ -3928,16 +3983,19 @@ class SeerExpertPlugin(Star):
             )
         elif v.get("preset") == "专属":
             # 走的是专属 → 反算一次「爆体预设」作对照
+            # ★ 2026-11-25：build_view 现在把「爆体」当默认值、不再压专属，
+            #   这里要**强制**走预设表，否则反算回来的还是专属本身（差值恒为 0）。
             try:
-                _alt = self.kb.build_view(name, "爆体", **_eq_kw)
+                _alt = self.kb.build_view(name, "爆体", force_preset=True, **_eq_kw)
                 _alt_total = int((_alt.get("stat") or {}).get("total") or 0)
             except Exception:  # noqa: BLE001
                 _alt_total = 0
             if _alt_total:
                 lines.append(
                     "※ 上面用的是 pet_build 里手工调过的专属配装；"
-                    f"按预设「爆体」是 {_alt_total}（差 {_alt_total - _cur_total:+d}）"
-                    "—— 想看预设那套就传 preset=\"爆体\""
+                    f"对照：按预设「爆体」是 {_alt_total}"
+                f"（比这套{_alt_total - _cur_total:+d}；差值口径＝预设 − 当前这套）"
+                    "—— 想看通用预设那套，说「**按爆体**出」我就强制走预设表"
                 )
         # 来源：专属配装还是预设表 —— 不写清的话，群友会以为是通用推荐
         if v.get("style") == "own" or v.get("preset") == "专属":
@@ -3981,9 +4039,10 @@ class SeerExpertPlugin(Star):
 
         Args:
             name(string): 精灵名
-            preset(string): 方向预设，可选 爆攻 / 爆体 / 爆盾 / 高速。
-                **留空=自动**：这只精灵有手工调过的专属配装就用它（pet_build 表），
-                没有才按流派默认走爆体。显式传值 = 强制按该方向重挑，不覆盖专属配装。
+            preset(string): 方向预设，可选 爆攻 / 爆体 / 爆盾 / 高速 / 双刃。
+                **留空=自动**：这只精灵有手工调过的专属配装（pet_build）就用它，没有才按流派默认。
+                默认值「爆体」不算指定方向；用户明确要某方向时传「按爆体」「强制高速」
+                才会强制走预设表（否则有专属的精灵一律出专属那套）。
         """
         _miss = self._db_missing()
         if _miss:
@@ -4204,6 +4263,12 @@ class SeerExpertPlugin(Star):
             out["unreachable"] = unreachable
         return out
 
+    # ★ 2026-11-25 鱼片：**不要在工具里替 bot 判断"该发投稿还是自己算"**。
+    #   判据放到消息层（见注入区的【配置：先看投稿】）：
+    #   群友说了「生成 / 算一张」→ 调 seer_config_card 自己算；
+    #   只是问「XX 怎么配」→ 先调 seer_player_config 看群友投稿（那个工具本来就有）。
+    #   工具只管自己的事，选择权在 bot。
+
     @llm_tool(name="seer_config_card")
     async def seer_config_card(
         self,
@@ -4222,13 +4287,18 @@ class SeerExpertPlugin(Star):
         talent: int = 31,
         hpup: int = 20,
     ) -> str:
-        """给精灵生成一张**数据配置图**（面板数值表），不是绘画、不是取群友上传的截图。
+        """按刻印**现算**一张数值面板图（不是绘画、不是取群友上传的截图）。
 
 产出：1040×760 信息图 —— 立绘 + 六项面板 + 三刻印 + 绑定宝石 + 套装/称号/目镜加成。
-群友要「配置图」「面板图」「配装图」用这个；要看群友**投稿的截图**用 seer_player_config；
-只看六项数值用 seer_stat（快得多）；**不要用 gemini 那类图像生成工具**（会画出立绘）。
 
-**只有 name 是必填**，其余留空都会自动推（preset→爆体 / nature→按流派 / ev→按预设 /
+★ **本工具和 seer_player_config 的分工（先看清再决定调哪个）**：
+  · 群友问「XX 怎么配」「有没有配置图」「抄作业」「看别人怎么配的」
+    → 那是 **seer_player_config**（群友投稿的实拍截图），**先调它**，别调本工具。
+  · 群友说「**生成** / **算一张** / **画一张** / **按这刻印算**」→ 才用本工具现算。
+  · 判断不了时：**先 seer_player_config**（有投稿就发投稿），它回「没有投稿」再来本工具。
+  · 只想看六项数值 → seer_stat（快得多）；**不要用 gemini 那类图像生成工具**（会画立绘）。
+
+**只有 name 是必填**，其余留空都会自动推（preset→有专属配装优先 / nature→按流派 / ev→按预设 /
 mints→推荐三件 / team_skip→按种族判 / soulmod→从魂印原文识别）。
 群友明确说了某项（「开朗性格」「刻印用九天攻」「体力刷到 1100」）才传对应参数。
 
@@ -4236,12 +4306,18 @@ mints→推荐三件 / team_skip→按种族判 / soulmod→从魂印原文识�
 群友只给系列名（「一龙子」「双黄金」）就直接传系列名，系统按方向补全并标「※ 推理补全」；
 **不确定方向先用 seer_mintmark 查数值**，别凭名字眼熟挑。
 
-什么时候用：「看看顶配XX的配置图」「生成一下XX的配置图」，或者群友给了一整套配置想确认面板。
-什么时候不用：他之前**上传过**截图（那是「配置图 XX」命令的事）；只想看六项数值（用 seer_stat）。
+什么时候用：群友说「**生成**XX的配置图」「算一张」「按这刻印算面板」，或者给了一整套配置想确认面板。
+★ 只是问「XX 怎么配 / 有没有配置图 / 抄作业」时**别用这个** —— 那是 seer_player_config
+  （群友投稿的实拍截图）的活。本工具出的是**你按刻印现算的数值表**，两者性质不同。
+★ **如果 seer_player_config 已经回了投稿清单，就不要调本工具**：把清单转述给群友、
+  等他说「看第 N 套」。只在它回「没有投稿」时才自己算。
+  （2026-11-25 实测：问「奥斯卡配置」时直接算了一张，等群友提醒才去查投稿。）
+什么时候不用：只想看六项数值（用 seer_stat）。
 
 Args:
         name(string): 精灵名
-        preset(string): 配装预设（爆攻/爆体/爆盾/高速），留空默认爆体
+        preset(string): 配装预设（爆攻/爆体/爆盾/高速/双刃）。留空=自动：有专属配装（pet_build）优先用它。
+            用户明确要方向且该精灵有专属时，传「按爆体」「强制高速」强制走预设表。
         nature(string): 性格。留空按流派选（物攻=固执 / 特攻=保守 / 双攻=坦率 / 爆盾=顽皮）
         ev(string): 学习力，两种写法：
             "atk=254,hp=252,spd=4"                    直接给点数
@@ -4267,6 +4343,11 @@ Args:
 
         mint_list = [x.strip() for x in str(mints or "").replace("，", ",").split(",") if x.strip()]
         gem_list = [x.strip() for x in str(gems or "").replace("，", ",").split(",")]
+
+        # ★ 2026-11-25 鱼片：判据放在**消息层**，不放在工具里 ——
+        #   「生成」这类字眼 → 走 seer_config_card 自己算；没说 → 优先发群友投稿。
+        #   所以这里不再往回执里塞「另有 N 套投稿」那种绕的话。
+
 
         # ★ ev 支持「目标面板值」写法（2026-11-03 补）
         #   群友常这么说：「攻击254拉满、特防430、体力1040、剩下给速度」
@@ -4536,6 +4617,7 @@ Args:
         if not view.get("found"):
             return view.get("empty_hint") or f"找不到精灵：{name}"
 
+        self._ensure_icon_root()   # 首次出图才导入 render_card + 设图标目录（省启动 1.9s）
         try:
             from .render_card import render_config_card
             data = await render_config_card(view)
@@ -4910,6 +4992,7 @@ Args:
         if not view.get("found"):
             return view.get("empty_hint") or "改完之后算不出来了"
 
+        self._ensure_icon_root()   # 同上：惰性导入 render_card
         try:
             from .render_card import render_config_card
             data = await render_config_card(view)
@@ -5543,13 +5626,16 @@ Args:
 
 
     @llm_tool(name="seer_glossary")
-    async def seer_glossary(self, event: AstrMessageEvent, keyword: str, kind: str = "") -> str:
-        """查官方词条（手册 effectDes）：语法判定用语 / 时点 / 专属名词 / 异常状态 / 规则名词 / 伤害类型 / 免疫。
+    async def seer_glossary(self, event: AstrMessageEvent, keyword: str = "", kind: str = "") -> str:
+        """查官方词条（手册 effectDes）：语法判定用语 / 时点 / 专属名词 / 异常状态 / 通用效果名词 / 伤害类型 / 免疫。
 
         Args:
             keyword(string): 要查的名词，如「未触发」「吸血」「没夜之月」。留空且给了 kind 时按类别列出。
-            kind(string): 可选，类别名：语法 / 时点 / 专属 / 异常 / 规则 / 伤害 / 免疫
+            kind(string): 可选，类别名：语法 / 时点 / 专属 / 异常 / 通用 / 伤害 / 免疫
         """
+        # ★ 2026-11-25：keyword 原来是必填（schema required），bot 反馈「不给就报 missing argument」，
+        #   而它确实需要「只给 kind 列出全类」这种用法 → 改成可选，留空走 categories/按类列出。
+        keyword = str(keyword or "").strip()
         # 类别枚举、空结果提示、参数占位说明全部来自 glossary_view（和 CLI 共用）
         v = self.kb.glossary_view(keyword, kind, limit=6)
         sep = chr(10)
@@ -5760,8 +5846,29 @@ Args:
         msg = await do_redeem(self._data_root, qq, code, int(which) if which else None)
         yield event.plain_result(msg)
 
-    @filter.command("解绑")
-    async def cmd_unbind_account(self, event: AstrMessageEvent):
+    @filter.command("兑换记录")
+    async def cmd_redeem_log(self, event: AstrMessageEvent):
+        """看自己最近几次兑换的**完整结果**（含原始包，排查用）。只认绑定本人。"""
+        qq = self._qq(event)
+        try:
+            from .seer_redeem import format_traces, list_binds, recent_traces
+        except Exception as e:      # noqa: BLE001
+            yield event.plain_result(f"兑换模块加载失败：{type(e).__name__}: {e}")
+            return
+        binds = list_binds(self._data_root, qq) if qq else []
+        if not binds:
+            if self._is_private(event):
+                yield event.plain_result("你还没绑定账号。私聊发：/绑定 米米号 密码")
+            return
+        args = self._cmd_args(event)
+        n = 5
+        if args and args[0].strip().isdigit():
+            n = max(1, min(20, int(args[0].strip())))
+        # 只看**自己绑的那些号**的记录（记录文件是全服的，别串号）
+        recs = recent_traces(self._data_root, mmids=[m for m, _ in binds], limit=n)
+        yield event.plain_result(format_traces(recs))
+
+
         """删掉绑定关系和加密后的密码（给米米号就只删那个，不给就全删）。"""
         args = self._cmd_args(event)
         mmid_s = args[0].strip() if args else ""
@@ -5787,6 +5894,10 @@ Args:
 
         ★ 只能换到**发消息那个人自己绑的号**；换别人的号会失败 —— 那些是各人的私号，不是公共号。
         ★ 用户没明确说要换到哪个号时，`account` 留空，走他默认绑定的那个。
+        ★ 换完之后他要是问「之前那个码换到没 / 上次换的到底是什么」，
+          让他发 **`/兑换记录`** —— 那个命令会列出最近几次的完整结果（换到了什么、成功没）。
+          你不用调别的工具，**也别凭印象答**（有记录就照记录说，没有就说没有）。
+          2026-11-28 鱼片专门提过：兑换结果要留可回放的东西，别又变成"事后没地方查"。
 
         Args:
             code(string): 兑换码原文，**原样传**，别改大小写、别翻译、别加空格
@@ -5802,6 +5913,88 @@ Args:
         a = str(account or "").strip()
         which = int(a) if a.isdigit() and len(a) >= 6 else None
         return await do_redeem(self._data_root, qq, str(code or "").strip(), which)
+
+    @filter.command("展示位")
+    async def cmd_showcase(self, event: AstrMessageEvent):
+        """看某个号**个人资料页展示的 4 只**精灵的配装（刻印/性格/学习力），出图 + 文字。
+
+        ★ 和「查阵容」不是一回事（2026-11-28 实测零重合）：
+          阵容走 41635（12 格，刻印只有实例 ID，推不出名字）；
+          展示位走 41298 mode5（4 只，能给刻印模板 + 等级 + 宝石）。
+          41298 不含套装/称号/战队，所以**不给最终面板六项**。
+        """
+        from .seer_showcase import format_showcase
+
+        args = self._cmd_args(event)
+        mmid = args[0].strip() if args else ""
+        if not mmid.isdigit():
+            yield event.plain_result(
+                "用法：`/展示位 米米号`\n"
+                "看对方**个人主页展示的那 4 只**装了什么刻印（不是对战 12 格阵容）。")
+            return
+        yield event.plain_result(f"正在查 {mmid} 的展示位…")
+        try:
+            data = await self._query_showcase(int(mmid))
+        except Exception as exc:      # noqa: BLE001
+            yield event.plain_result(f"查询失败：{type(exc).__name__}: {exc}")
+            return
+
+        text = format_showcase(data)
+        if data.get("error") or not data.get("pets"):
+            yield event.plain_result(text)
+            return
+
+        png = await self._showcase_image(data)
+        if png:
+            await self._send_image(event, png, "展示位图")
+        else:
+            text += "\n（图没渲出来，只有文字）"
+        yield event.plain_result(text)
+
+
+    @llm_tool(name="seer_showcase")
+    async def tool_seer_showcase(self, event: AstrMessageEvent, mmid: str) -> str:
+        """查某个号「**个人资料页展示的 4 只**精灵」的配装（刻印/性格/学习力），**并发一张配装图**。
+
+        群友问「他主页那几只装的什么印」「看看某人的面板配置」「这号展示位怎么配的」
+        这类就调这个。
+
+        # 产出
+        一张 2×2 的配装图（每只：头像用皮肤资源、有皮肤的标「皮」、天赋、性格 + 说明、
+        学习力六项 + 合计、三槽刻印名 + 等级 + 宝石），外加一段文字回执。
+        ★ 图是**随这次调用直接发到当前会话**的 —— 别再说「展示位不带图」。
+        ★ 图上没有的东西，文字里也没有；不要自己补「面板六项」。
+
+        ★ 和「查阵容」是**两套数据**，别混：
+          · 本工具（41298）= 个人主页**展示的 4 只**，能给刻印名 + 等级 + 宝石
+          · 查阵容（41635）= 对战 **12 格**，刻印只有实例 ID，说不出是哪颗
+        ★ 只能看**展示位那 4 只**，不是他的全部精灵。
+        ★ 41298 不含套装/称号/战队，所以**别报"最终面板"数字** ——
+          只转述天赋/性格/学习力/刻印这几项确定的东西。
+
+        Args:
+            mmid(string): 米米号（纯数字）
+        """
+        try:
+            from .seer_showcase import format_showcase
+        except Exception as e:      # noqa: BLE001
+            return f"展示位模块加载失败：{type(e).__name__}: {e}"
+        t = str(mmid or "").strip()
+        if not t.isdigit():
+            return "要查谁的展示位？把米米号告我（纯数字）。"
+        try:
+            data = await self._query_showcase(int(t))
+        except Exception as exc:      # noqa: BLE001
+            return f"查 {t} 的展示位失败：{type(exc).__name__}: {exc}"
+        text = format_showcase(data)
+        if data.get("error") or not data.get("pets"):
+            return text
+        png = await self._showcase_image(data)
+        if png:
+            await self._send_image(event, png, "展示位图")
+        else:
+            text += "\n（图没渲出来，只有文字）"
+        return text
 
     @filter.command("配招")
     async def cmd_show_moveset(self, event: AstrMessageEvent):
@@ -5830,6 +6023,7 @@ Args:
     @filter.permission_type(filter.PermissionType.ADMIN)
     async def cmd_sync_manual(self, event: AstrMessageEvent):
         yield event.plain_result("开始从手册仓库同步数据，请稍候…")
+        from .manual_sync import fetch_icons, sync as sync_manual   # 惰性导入，别压启动
         try:
             result = await sync_manual(self.kb.manual_db_dir())
         except Exception as exc:  # noqa: BLE001
@@ -6317,11 +6511,70 @@ Args:
             pwd = (os.environ.get("SEER_PASSWORD") or "").strip()
         return acc, pwd
 
+    async def _query_showcase(self, target: int) -> dict:
+        """展示位查询的**唯一入口**：配置里的服务账号 + 全局 IO 锁。
+
+        ★ 2026-11-28 bot 报「两个入口都调不起来」的根因就在这里：
+          原来两条入口直连 `query_showcase_sync(target)`，模块里的
+          `_creds(None, None)` **只读环境变量** → 配置里明明填了
+          `seer_account` / `seer_password`，展示位却报
+          「缺服务账号：设 SEER_ACCOUNT / SEER_PASSWORD」，
+          和 `seer_roster` / `seer_pvp` 两条老通道完全不一致。
+          账号一律走 `_seer_creds()`（配置优先、环境变量兜底）。
+
+        ★ 服务账号同一时刻只能一个在线 → 必须和阵容/战绩共用
+          `_seer_io_lock`，否则群友一边看展示位一边查阵容会互相顶下线。
+
+        返回 `query_showcase_sync` 的 dict；缺账号时返回带 `error` 的 dict
+        （让 `format_showcase` 统一出话，不在入口各写一套文案）。
+        """
+        acc, pwd = self._seer_creds()
+        if not acc or not pwd:
+            return {"target": int(target), "count": 0, "pets": [],
+                    "error": "服务账号没配。填插件配置 seer_account / seer_password，"
+                             "或设环境变量 SEER_ACCOUNT / SEER_PASSWORD"}
+        from .seer_showcase import query_showcase_sync
+
+        async with self._seer_io_lock:
+            return await asyncio.to_thread(query_showcase_sync, int(target), acc, pwd)
+
+    async def _showcase_image(self, data: dict) -> bytes | None:
+        """渲染展示位配装图 → PNG 字节；失败返回 None（文字回执照发）。
+
+        ★ 2026-11-28 鱼片问「首页展示怎么 bot 说不出图」，查出两件事：
+          ① `/展示位` **命令**一直会出图，但 bot 从来不用命令，它只调 LLM 工具；
+          ② `seer_showcase` **工具**只 `return format_showcase(data)` —— 纯文字。
+             于是 bot 只能答「展示位本来就不带图」（日志里原话）。
+          现在命令和工具**共用这一个出图函数**，谁也别再单独写一份。
+
+        ★ 返回 bytes 而不是落盘：`_send_image` 收 bytes 会自己写进 temp 再发，
+          正好绕开坑 50 那条「发图路径白名单」。
+        """
+        try:
+            from .render_showcase_card import render_showcase_card
+
+            return await render_showcase_card(data)
+        except Exception as exc:      # noqa: BLE001
+            logger.warning("[展示位] 出图失败：%s", exc)
+            return None
+
     def _seer_cached(self, key: str):
         hit = self._seer_cache.get(key)
         if hit and time.time() - hit[0] < self._SEER_CACHE_TTL:
             return hit[1]
         return None
+
+    def _pool_of(self, name: str) -> list[str]:
+        """精灵名 → 它所在的巅峰池 **key**（如 `ban_2` / `cost_35`），阵容图角标用。
+
+        ★ 判据走 `kb.pool_search`（唯一实现），这里只把 key 取出来 ——
+          中文标签和角标样式由 `render_roster_card._pool_badge` 负责，
+          别在这写「限2/专家」这类判定。
+        """
+        try:
+            return [str(p.get("key") or "") for p in (self.kb.pool_search(name) or [])]
+        except Exception:      # noqa: BLE001
+            return []
 
     @llm_tool(name="seer_pvp")
     async def seer_pvp(self, event: AstrMessageEvent, account: str) -> str:
@@ -6380,8 +6633,10 @@ Args:
 
         # 产出
         一张阵容图（出战 6 + 待命 6），穿皮肤的角色显示皮肤头像。
-        图之外补一句：米米号 + 获取时间。
-        刻印槽只能显示装了几颗（拿不到刻印名），别编名字。
+        文字回执里带：米米号 + 获取时间 + 套装 / 独立部件 / 称号，
+        以及**出战、待命每只的名字 + 装了几颗刻印**（写成 `刻印2/3`，三槽全空是 `0/3`）。
+        刻印只有**个数**（41635 给的是实例 ID，说不出是哪颗），别编名字。
+        群友问「都装刻印了吗」直接照文字里的 `刻印N/3` 答，别再说「看不到」。
 
         Args:
             account(string): 目标米米号，纯数字
@@ -6406,7 +6661,8 @@ Args:
             async with self._seer_io_lock:
                 data = self._seer_cached(key)
                 if data is None:
-                    data = await query_roster_async(target, acc, pwd)
+                    data = await query_roster_async(target, acc, pwd,
+                                                    pool_of=self._pool_of)
                     if not data.get("error") and data.get("roster", {}).get("pets"):
                         self._seer_cache[key] = (time.time(), data)
         if data.get("error"):
@@ -7292,6 +7548,10 @@ Args:
         yield event.plain_result(line)
 
     async def terminate(self):
+        # ★ 2026-11-25：关闭耗时打点。日志里插件全停（16:52:16.3）到进程真正退出
+        #   （16:52:52.6）**空了 36 秒、一行日志都没有**，asyncio 收尾还抛了 CancelledError。
+        #   这两行能看出「是本插件 terminate 慢」还是「插件停完之后框架还有东西没退出」。
+        _td = time.time()
         task = getattr(self, "_proxy_guard_task", None)
         if task is not None and not task.done():
             task.cancel()
@@ -7308,4 +7568,13 @@ Args:
             msync.cancel()
             logger.info("[手册同步] 随 AstrBot 停止")
         self.kb.close()
+        # ★ 2026-11-25：把还活着的**非 daemon 线程**列出来 —— 关闭阶段有 36 秒
+        #   插件早停完了、进程却不退，最可能就是这类线程拖的（daemon 线程不会阻止退出）。
+        try:
+            _alive = [t.name for t in threading.enumerate()
+                      if t is not threading.current_thread() and not t.daemon]
+        except Exception:  # noqa: BLE001
+            _alive = ["<枚举失败>"]
+        logger.info(f"[赛尔停止] terminate 耗时 {(time.time() - _td) * 1000:.0f} ms"
+                    f"，存活非 daemon 线程 {len(_alive)} 个：{_alive[:8]}")
 
