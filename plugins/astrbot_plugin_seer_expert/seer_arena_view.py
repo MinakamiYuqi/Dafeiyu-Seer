@@ -437,7 +437,7 @@ def lineup_stats(data_dir: str, uid: int, days: int = 30,
         #   圣芒 135.7 / 胜天 37.0），而银翼 1.58 / 漆黑 1.43 / 天人 1.14 —— 中间是空的。
         #   那些多是号主挂着 PVE 装备下线、监控第一次采到时记录的。
         #   对冷门套装**额外要求该号这套阵容超过 5 场**才计入（鱼片口径）：
-        #   实测确实有真打的（672753345 银翼 14 场、943794249 漆黑 8 场），别一刀切。
+        #   实测确实有真打的（有号银翼 14 场、另一个号漆黑 8 场），别一刀切。
         cold: set[int] = set()
         for sid, n_all, u_all in con.execute(
                 "select suit_id, sum(n_match), count(distinct uid) from matches"
@@ -484,7 +484,7 @@ def lineup_stats(data_dir: str, uid: int, days: int = 30,
 
     # 冷门套装再设一道门槛：**这套阵容不超过 5 场就不计入**。
     # 依据：冷门套装的记录多是偶发采到的 PVE 状态（每号 1.x 场），但确实有真打的
-    # （672753345 银翼 14 场、943794249 漆黑 8 场），所以只砍 5 场及以下的。
+    # （有号银翼 14 场、另一个号漆黑 8 场），所以只砍 5 场及以下的。
     if cold:
         out = [s for s in out if int(s["suit_id"]) not in cold or s["total"] > 5]
 
