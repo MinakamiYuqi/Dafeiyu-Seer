@@ -743,6 +743,7 @@ AstrBot 插件市场的赛尔号插件（MengNianxiaoyao，GPL v3）
 seerapi 数据包  Murmansk-Seer
 别名库          Murmansk5000/IronsBot
 手册词条        火火（Yogurt114514）
+早期机器人项目   火火（Yogurt114514）— 西塔伦 Bot
 玩家结论        本群群友
 ```
 
