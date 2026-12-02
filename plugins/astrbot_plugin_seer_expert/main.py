@@ -30,6 +30,38 @@ from .formula import estimate, explain, explain_settle, settle, combo_damage, ex
 PLUGIN_NAME = "astrbot_plugin_seer_expert"
 
 
+# ════════════════════════════════════════════════════════════════════════════
+# 文件地图 —— 7580 行，别整读（2026-11-30 二十一号鱼整理）
+# ════════════════════════════════════════════════════════════════════════════
+#
+# 【先看这一行，能省掉 90% 的翻找】
+#     grep -n "@llm_tool\|@filter.command" main.py     → 70 个注册点一次看全
+#
+# 【分段】（只写大致顺序，**行号会漂，别信数字**）
+#     1. 启动与基础设施  __init__（AstrBot 生命周期）/ _manual_sync_loop / _data_sync_loop
+#                        / 代理探测 / napcat 守护 / 自动登录 / 发图 _send_image
+#     2. LLM 工具 ①查询   seer_pet · seer_skill · seer_moveset · seer_set_moveset
+#                        · seer_soulmark · seer_mintmark · seer_equip(·compare) · seer_gem
+#     3. LLM 工具 ②词条   seer_effect · seer_term · seer_pet_terms · seer_tag · seer_doc
+#                        · seer_glossary · seer_rules · seer_pool · seer_remember · seer_ask
+#     4. LLM 工具 ③计算   seer_stat · seer_pct · seer_speed · seer_first_move · seer_damage
+#                        · seer_recall · seer_mint · seer_config_card · seer_config_tweak
+#     5. 命令 @filter     "深挖"(别名 赛尔) · "名词" · "标签" · "池子" · "专栏" · "异常"
+#                        · "同步数据" · "深挖开/关"
+#     6. 巅峰/榜单        seer_pvp · seer_roster · seer_online · seer_arena_board
+#                        · seer_arena_player · seer_tier_list · seer_pool_card · seer_vote
+#                        · "巅峰投票" · "巅峰池" · "夯拉榜"
+#
+# 【★ 为什么不拆成多个文件（2026-11-30 隔壁工作区提过要拆）】
+#   34 个 @filter.command + 45 个 @llm_tool **全靠扫描 SeerExpertPlugin 的类成员注册**，
+#   挪出类就注册不上；而且挂不上是**静默失败**（坑 49：命令照样能用、工具凭空消失，
+#   面板上看着一切正常）。db.py 同理：202 个方法靠 `self.kb.xxx()` 被调用（遍布本文件），
+#   只有 mixin 能做到"不改调用点"，而 mixin 之间又共享 self._q / self._manual_q / self._kb
+#   这些连接 —— 拆完是隐式依赖，出问题比不拆更难查。
+#   结论：**定位置靠 grep + 这份地图，不靠拆文件**。真到"改一次踩一次坑"再动。
+# ════════════════════════════════════════════════════════════════════════════
+
+
 def _parse_span_spec(spec: str, *, lo: int = 1, hi: int = 400,
                       cap: int = 120) -> list[int] | None:
     """把 "20~60" 解析成 [20..60]；单值/空/超限返回 None（表示不枚举）。
@@ -6767,7 +6799,9 @@ Args:
 
         ★ 口径必须照实说：**携带口径** —— 一场赢，当时携带的精灵各记 1 场 1 胜，
         所以各精灵的场次**不能相加**；平局按 0.5 胜计。数据只覆盖监控队列（榜单前列），
-        不是全服。**别把「总场」说成「出场多」**，也别把得分当成官方胜率。
+        不是全服。**套装标题行的「各精灵合计 N 人次场」是各精灵场次的加总，不是 N 局对局**
+        （≈ 对局数 × 12；要知道套装打了多少局，看 kind="suits"，那是对局口径），
+        也别把得分当成官方胜率。
 
         Args:
             kind(string): pets=精灵榜 / suits=套装汇总 / dist=套装分布，默认 pets
@@ -6808,13 +6842,16 @@ Args:
                 rows = g.get("rows") or []
                 if not rows:
                     continue
-                lines.append(f"\n**{sname}**（{len(rows)} 只 · {g.get('matches')} 总场）")
+                # ★ 2026-12-02（二十二号鱼）：这里原来是「{N} 总场」，但 matches 是**各精灵
+                #   carry 场次之和**（≈ 对局数 × 12），照样念成「这套装 13 万场」就是错一个量级。
+                #   跟图上标题行、页脚口径统一成「人次场」。
+                lines.append(f"\n**{sname}**（{len(rows)} 只 · 各精灵合计 {g.get('matches')} 人次场）")
                 for i, p in enumerate(rows[:per_block], 1):
                     nm = names.get(str(p.get("monster_id")), f"ID {p.get('monster_id')}")
                     # ★ 2026-11-21（十三号鱼）：文字层也要标平局。原来只有图的胜率列有 *，
                     #   看文字的人遇到「0 胜 1 总场 50%」会以为算错了（bot 23:55 验收提的）。
                     draw = "*" if p.get("draws") else ""
-                    lines.append(f"{i}. {nm} {p.get('matches')} 总场 "
+                    lines.append(f"{i}. {nm} {p.get('matches')} 人次场 "
                                  f"{p.get('rate')}%{draw}｜得分 {p.get('score')}｜"
                                  f"{p.get('grade_cn') or p.get('grade')}（{p.get('grade')}）")
                 shown += 1
@@ -6945,6 +6982,194 @@ Args:
         ok = await self._arena_send(event, data, f"player_{uid}")
         if not ok:
             head += "\n（图没发出去）"
+        return head
+
+    @llm_tool(name="seer_lineup_stats")
+    async def seer_lineup_stats(self, event: AstrMessageEvent,
+                                account: str, days: int = 30) -> str:
+        """【阵容统计】某个米米号带的**每一套 12 格阵容**，各自打了几场、胜率多少。
+
+        ★ 先分清它和「战绩统计」（seer_arena_player），两个都看得到，别选错：
+        · **战绩统计** = 按**天**看：每天几场、胜率趋势；下半部分按**套装**列出精灵
+        · **阵容统计**（就是本工具）= 按**整份 12 格组合**看：这一整套 12 只合计
+          多少场、多少胜率，用来比较「他这几套阵容哪套最强」
+        问「他哪套阵容胜率最高 / 第几套阵容打了多少场 / 换阵容之后有没有变好」→ 用这个。
+        问「最近几天战绩怎么样 / 每天打多少」→ 用 seer_arena_player。
+
+        # 口径（两边场次对不上是正常的，别说是漏记）
+        · 本工具按**对局**统计：那批对局只要能拿到 12 格阵容就算进去
+        · seer_arena_player 的阵容块按**携带**统计，只含归因成功的局
+        · 「平」只在王者/圣皇段判得准；胜率 =（胜 + 平×0.5）/ 总场
+
+        # 查不到的情况（别硬答）
+        · 这个号不在监控队列里（榜单前 250 名之外）→ 没有记录
+        · 只统计**竞技模式**，练习赛 / 狂野 / 专家 / 大师打了不算
+
+        Args:
+            account(string): 目标米米号，纯数字
+            days(int): 看最近几天（默认 30，最多 90）
+        """
+        from . import seer_arena_view as V
+
+        try:
+            uid = int(str(account).strip())
+        except (TypeError, ValueError):
+            return f"「{account}」不是有效米米号（只要纯数字）。"
+        try:
+            days = max(1, min(90, int(days)))
+        except (TypeError, ValueError):
+            days = 30
+
+        rows = V.lineup_stats(str(self.data_dir), uid, days)
+        if not rows:
+            return (f"**{uid}** 近 {days} 天没有带阵容的对局记录。\n"
+                    "（本地只盯榜单前 250 名；或者这几天没打**竞技**场）")
+
+        total = sum(r["total"] for r in rows)
+        head = f"**{uid}** 近 {days} 天阵容统计：{len(rows)} 套 / {total} 场"
+
+        # 出图；渲染失败就退回文字全表，别让群友啥也看不到
+        png = None
+        try:
+            png = await V.render_lineup(uid, rows, days)
+        except Exception as e:      # noqa: BLE001
+            head += f"\n（图没渲染出来：{type(e).__name__}，下面给文字版）"
+        if png is not None:
+            try:
+                ok = await self._arena_send(event, png, f"lineup_{uid}")
+            except Exception as e:      # noqa: BLE001
+                ok = False
+                head += f"\n（图发送出错：{type(e).__name__}）"
+            if not ok:
+                png = None
+
+        if png is not None:
+            # 图已经说明一切，文字只留最要紧的一句对比
+            top = rows[0]
+            rate = f"{top['rate']:.1f}%" if top.get("rate") is not None else "—"
+            head += (f"\n最强的一套是第 1 套：{rate}（{top['wins']} 胜 / {top['total']} 场，"
+                     f"{top['suit']}）\n"
+                     "胜率按（胜+平×0.5）算；场次是按**对局**口径，跟「战绩统计」里"
+                     "那块的阵容场次差几场是正常的（那边只算归因成功的局）。")
+            return head
+
+        # 文字兜底（也是渲染失败时的完整输出）
+        lines = [head + "\n"]
+        for i, r in enumerate(rows[:10], 1):
+            rate = f"{r['rate']:.1f}%" if r.get("rate") is not None else "-"
+            lines.append(f"**{i}. {rate}**　{r['wins']}胜/{r['total']}场　{r['suit']}")
+            lines.append("　" + "｜".join(f"{p['name']}({p['id']})" for p in r["lineup"]))
+        if len(rows) > 10:
+            lines.append(f"\n（只列前 10 套，共 {len(rows)} 套）")
+        lines.append("\n胜率按（胜+平×0.5）算；「平」只在王者/圣皇段判得准。"
+                     "场次按**对局**统计，可能比「战绩统计」里那块的阵容场次多几场 —— "
+                     "口径不同，不是漏记。")
+        return "\n".join(lines)
+
+    @llm_tool(name="seer_pet_users")
+    async def seer_pet_users(self, event: AstrMessageEvent,
+                             name: str, days: int = 30) -> str:
+        """【谁在玩】查某只精灵有哪些米米号在巅峰赛里带它、各打多少场，并给一套参考阵容。
+
+        ★ 什么时候用：群友问「南霜有哪些人在玩 / 这精灵谁在用 / 有没有人打 XX」→ 用这个。
+        ★ 和 `seer_pet` 的区别：那个查种族值/技能；这个查**谁在实战里用它、打得怎么样**。
+        ★ 只支持 ≤10 个号在带的精灵。热门的（比如镇世·乔特鲁德 297 个号）会直接回一句
+          「太热门，查不过来」—— 那种该用 `seer_arena_board` 看榜单。
+
+        # 图里有什么
+        · 左上大字：多少个号在带、合计多少场
+        · 表格：每个米米号 + 场次 / 胜 / 平 / 胜率 / 套装（最多 10 行）
+        · **参考阵容**：优先「>15 局且胜率>60%」的；没有就挑相对最好的，并注明样本偏少
+          只给**一个**号的昵称（查昵称要连游戏服务器，一个号 1~2 秒，十个号会卡死）
+
+        # 口径
+        · 人数/场次走 carry（只含归因成功的局）；参考阵容走 matches 的 lineup，两边差几场正常
+        · 只统计竞技模式；覆盖范围是榜单前 250 名
+        · **「没有能归因的对局」≠「没人带」**：临时换一只进去打几局（整活玩法）归因不了，
+          不进 carry，但 matches 里查得到那批阵容 → 这时要说「被带过、但算不出胜负」，
+          别直接说「没人用」
+
+        Args:
+            name(string): 精灵名（可以是简称，如「南霜」）或精灵 id
+            days(int): 看最近几天（默认 30，最多 90）
+        """
+        from . import seer_arena_view as V
+
+        name = str(name or "").strip()
+        if not name:
+            return "要查哪只精灵？给我个名字或 id。"
+        try:
+            days = max(1, min(90, int(days)))
+        except (TypeError, ValueError):
+            days = 30
+
+        hits = self.kb.find_pets(name, limit=3)
+        if not hits:
+            return f"找不到叫「{name}」的精灵。"
+        pid, pname = hits[0]
+        note = ""
+        if len(hits) > 1:
+            others = "、".join(f"{n}({i})" for i, n in hits[1:])
+            note = f"\n（「{name}」匹配到多个形态，取的是 {pname}；还有 {others}）"
+
+        data = V.pet_users(str(self.data_dir), pid, days)
+        if not data.get("players"):
+            # ★ 2026-12-02（二十二号鱼）：**别把「归因不到」说成「没人用」**。
+            #   群友带野怪整活（帕拉莫 3974）问「谁在玩」，工具回「没有采集到」，
+            #   可 matches 里明明有他那一批阵容 —— 只是前后两批阵容变了、判不了胜负，
+            #   所以不进 carry。这就是「用户明明做了，工具说没有」的典型矛盾。
+            ex = data.get("lineup_example")
+            exs = data.get("lineup_examples") or ([ex] if ex else [])
+            if data.get("lineup_only") and exs:
+                who = "、".join(f"`{x['uid']}`（{x['matches']} 场）" for x in exs)
+                names = "、".join(x["name"] for x in exs[0]["lineup"])
+                return (
+                    f"**{pname}**({pid}) 近 {days} 天**没有能归因的对局**，但它确实被人带过："
+                    f"{data['lineup_uids']} 个号、{data['lineup_batches']} 批阵容里出现过，"
+                    f"合计 {data['lineup_matches']} 场。{note}\n"
+                    f"带过它的号：{who}\n"
+                    f"最近一批（`{exs[0]['uid']}`）的阵容：{names}\n"
+                    "**为什么没算进战绩**：只统计「前后两批阵容没变、能确认就是这 12 只打的」局；"
+                    "临时换一只进去打几局再换回来这种，归因不了胜负，就不进携带统计。\n"
+                    "**注意这不是全服统计**：只盯榜单前 250 名、且只在竞技时段采（周间 11-15 / 18-22，"
+                    "周末 11-23:30）。所以「我们好几个人都带过」完全可能只留下 1~2 条记录 —— "
+                    "不是漏记，是那些人/那个时段不在采样范围里。")
+            return (f"**{pname}**({pid}) 近 {days} 天没有采集到有人带它打**竞技**。{note}\n"
+                    "（本地只盯榜单前 250 名；也可能这精灵这赛季没人用）")
+
+        if data["too_popular"]:
+            return (f"**{pname}**({pid}) **太热门**：{data['player_count']} 个号在带"
+                    f"（合计 {data['total_matches']} 场），超过 10 个号的查询上限。{note}\n"
+                    "想看它的整体强度 → `seer_arena_board`；想看某个具体号 → `seer_arena_player`。")
+
+        best = data.get("best")
+        nick = ""
+        if best:
+            try:
+                from . import seer_online as O
+                prof = await O.query_online_async(best["uid"])
+                nick = getattr(prof, "nick", "") or ""
+            except Exception:      # noqa: BLE001
+                nick = ""          # 昵称查不到不影响出图，用米米号顶上
+
+        head = (f"**{pname}**({pid}) 近 {days} 天：**{data['player_count']} 个号**在带，"
+                f"合计 {data['total_matches']} 场{note}\n")
+        if best:
+            head += (f"参考阵容来自 {best['uid']}" + (f"「{nick}」" if nick else "")
+                     + f"：{best['total']} 局 / {best['rate']}%\n（{best['why']}）\n")
+
+        try:
+            png = await V.render_pet_users(pname, data, nick)
+        except Exception as e:      # noqa: BLE001
+            return head + f"\n（图没渲染出来：{type(e).__name__}: {e}）"
+        if png is not None:
+            try:
+                ok = await self._arena_send(event, png, f"petusers_{pid}")
+            except Exception as e:      # noqa: BLE001
+                ok = False
+                head += f"\n（图发送出错：{type(e).__name__}）"
+            if not ok:
+                head += "\n（图没发出去）"
         return head
 
     # ── 夯拉榜（分级榜梗图）──────────────────────────────────

@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -396,6 +397,308 @@ def player_loadouts(data_dir: str, uid: int, days: int = 7,
         out.append(g)
     out.sort(key=lambda g: -(g["matches"] or 0))
     return out
+
+
+def lineup_stats(data_dir: str, uid: int, days: int = 30,
+                 min_pets: int = 9) -> list[dict]:
+    """某号近 N 天**每套 12 格阵容**各多少场、多少胜率（对局口径）。
+
+    ★ `min_pets`（默认 **9**）：阵容**少于这么多格**的批次直接丢掉。
+      为什么下限是 9 而不是 12：有人**故意少带**挑战自己 —— 12ban3 后正好能选满
+      6 只出战，所以 9 格是合法阵容，不能当脏数据。
+      真正要丢的是更少格的那些（6~8 及以下）：号主前一天挂着 PVE 阵容下线，
+      监控第一次采到时拿到那套（带不满），于是记成一批「银翼骑士 / 漆黑天使」的对局。
+      实测全库：12 格 15149 批（99.7%）、11 格 68、10 格 43、9 格 17，**9 格及以上合计 ~99.9%**；
+      8 格及以下合计才 ~180 批，平均每号 1 场出头。
+      判据用**格数**而不是套装名：不依赖具体套装（不会腐），也不会误伤真拿银翼打 PVP 的人。
+      传 0 = 不过滤（想看原始数据时用）。
+
+    ★ 和 `player_loadouts` 的区别（别混，两个数字本来就不一样）：
+      · `player_loadouts` 读 `carry`（携带口径，一只精灵一条），按**套装**分组，
+        只含归因成功（exact/batch）的局；**它没有格数信息，过滤不了脏数据**
+      · 这里读 `matches`（对局口径，一批一条，自带 lineup），按 **(套装, 12格集合)**
+        分组，给的是**整份阵容**的场次；含 unknown 归因的局（只要当时拿到了 lineup）
+    ★ 按集合分组、不按 lineup 字符串：12 格的返回顺序不保证稳定，字符串比会拆成两行。
+
+    返回 [{suit, suit_id, total, wins, draws, rate, lineup:[{id,name}], added, suit_changed}]
+    """
+    p = db_path(data_dir)
+    if not p.is_file():
+        return []
+    con = sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True)
+    try:
+        since = int(time.time()) - int(days) * 86400
+        rows = con.execute(
+            "select suit_id, suit_name, lineup, n_match, n_win, kind, ts"
+            " from matches where uid=? and ts>=? and kind in ('normal','multi','draw')"
+            " order by ts", (int(uid), since)).fetchall()
+        # ★ 2026-12-01：冷门套装名单 —— 判据是**全库每号平均场次 < 2**。
+        #   实测断层很明显：真在用的套装 17~136 场/号（晨曦 40.2 / 影翼 40.0 /
+        #   圣芒 135.7 / 胜天 37.0），而银翼 1.58 / 漆黑 1.43 / 天人 1.14 —— 中间是空的。
+        #   那些多是号主挂着 PVE 装备下线、监控第一次采到时记录的。
+        #   对冷门套装**额外要求该号这套阵容超过 5 场**才计入（鱼片口径）：
+        #   实测确实有真打的（672753345 银翼 14 场、943794249 漆黑 8 场），别一刀切。
+        cold: set[int] = set()
+        for sid, n_all, u_all in con.execute(
+                "select suit_id, sum(n_match), count(distinct uid) from matches"
+                " where kind in ('normal','multi','draw') group by suit_id"):
+            if sid is None:          # 有记录没有套装 id，跳过（别 int(None)）
+                continue
+            if int(u_all or 0) and int(n_all or 0) / int(u_all) < 2:
+                cold.add(int(sid))
+    finally:
+        con.close()
+    if not rows:
+        return []
+
+    import json as _json
+    agg: dict[tuple, dict] = {}
+    dropped = 0
+    for suit_id, suit_name, lineup_json, n_match, n_win, kind, _ts in rows:
+        try:
+            ids = [int(x) for x in _json.loads(lineup_json or "[]")]
+        except (ValueError, TypeError):
+            ids = []
+        if not ids:
+            continue                      # 没有阵容就归不了组
+        if min_pets and len(ids) < int(min_pets):
+            dropped += 1                  # 不满格 = 非 PVP 阵容（PVE 下线时采到的），丢
+            continue
+        key = (suit_id, frozenset(ids))
+        slot = agg.setdefault(key, {"suit": suit_name or f"id={suit_id}", "suit_id": suit_id,
+                                    "order": ids, "total": 0, "wins": 0, "draws": 0})
+        slot["order"] = ids               # 用最近一次的原始顺序
+        slot["suit"] = suit_name or slot["suit"]
+        slot["total"] += int(n_match or 0)
+        slot["wins"] += int(n_win or 0)
+        if kind == "draw":
+            slot["draws"] += 1
+
+    names = _pet_names_in_db(data_dir, {i for s in agg.values() for i in s["order"]})
+    out = []
+    for s in agg.values():
+        s["rate"] = (round((s["wins"] + 0.5 * s["draws"]) / s["total"] * 100, 1)
+                     if s["total"] else None)
+        s["lineup"] = [{"id": i, "name": names.get(i, f"ID {i}")} for i in s["order"]]
+        out.append(s)
+
+    # 冷门套装再设一道门槛：**这套阵容不超过 5 场就不计入**。
+    # 依据：冷门套装的记录多是偶发采到的 PVE 状态（每号 1.x 场），但确实有真打的
+    # （672753345 银翼 14 场、943794249 漆黑 8 场），所以只砍 5 场及以下的。
+    if cold:
+        out = [s for s in out if int(s["suit_id"]) not in cold or s["total"] > 5]
+
+    out.sort(key=lambda x: -(x["total"] or 0))
+    # ★ 2026-12-01：给每套标出「相对上一套换进来的精灵」——不然 10 套看下去一片相似，
+    #   看不出他到底换过谁。
+    #   ★ 只在**同一套装**的相邻两套之间比：跨套装（影翼 → 圣芒）本来就该整队换，
+    #     逐只标会一次绿 8 只，反而更乱。第一套没有"上一套"，不标。
+    prev: dict | None = None
+    for s in out:
+        if prev is None or prev["suit_id"] != s["suit_id"]:
+            s["added"] = []
+            s["suit_changed"] = prev is not None
+        else:
+            before = set(prev["order"])
+            s["added"] = [i for i in s["order"] if i not in before]
+            s["suit_changed"] = False
+        prev = s
+    return out
+
+
+def pet_users(data_dir: str, pet_id: int, days: int = 30,
+              limit: int = 10) -> dict:
+    """某只精灵：**哪些号在带、各多少场、给一套参考阵容**（2026-12-02 加，鱼片需求）。
+
+    返回 dict：
+        pet_id / total_matches / player_count
+        players      [{uid, matches, wins, draws, rate, suit}]  按场次降序
+        too_popular  人数 > limit 时为 True（图就不出了，让 bot 说"太热门"）
+        best         {uid, matches, wins, draws, rate, suit, lineup:[{id,name}]} | None
+                     优先「>15 局且胜率>60%」，没有就按 (场次, 胜率) 综合挑相对最好的
+
+    ★ 口径：人数/场次走 `carry`（携带口径，只含归因成功的局）；参考阵容走 `matches`
+      （对局口径，取那几批的 lineup）—— 两边场次会差几场，正常。
+    ★ 只返回前 `limit` 个号：这是给「冷门精灵」查的，热门的（如镇世·乔特鲁德 305 人）
+      应该直接告诉群友"太热门，查不过来"，而不是画 300 行。
+    """
+    p = db_path(data_dir)
+    if not p.is_file():
+        return {"pet_id": pet_id, "error": "库不存在"}
+    con = sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True)
+    try:
+        since = int(time.time()) - int(days) * 86400
+        rows = con.execute(
+            "select uid, suit_name, sum(matches) m, sum(wins) w,"
+            " coalesce(sum(draws),0) d from carry"
+            " where monster_id=? and ts>=? group by uid, suit_id"
+            " order by m desc", (int(pet_id), since)).fetchall()
+    finally:
+        con.close()
+    if not rows:
+        # ★ 2026-12-02（二十二号鱼）：**carry 空 ≠ 这只精灵从没被人带过**。
+        #   群友「临时换一只进来玩几局」这种整活，前后两批快照的阵容不一致 →
+        #   arena_monitor.attribution() 判 unknown → 那几局**不进 carry**（口径保护：
+        #   不确定就别乱归因，别污染精灵胜率）。但 matches 里记了那批阵容，查得到。
+        #   实测案例：帕拉莫(3974) 被 bot 回「没数据」，而 matches 有 1 批 / 1 号 / 1 场。
+        #   所以这里补一层回退：把「带了但归因不到」和「真没人带」区分开。
+        con = sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True)
+        try:
+            batches, uids, msum = con.execute(
+                "select count(*), count(distinct uid), coalesce(sum(n_match),0) from matches"
+                " where ts>=? and kind in ('normal','multi','draw')"
+                " and exists (select 1 from json_each(matches.lineup) where json_each.value=?)",
+                (since, int(pet_id))).fetchone()
+            # ★ 每个号**各取最近一批**（不是只取全局最近一批）：群友说「好几个人都带过」，
+            #   那就得把每个号都列出来，只给一个人会被当成「就他自己」。
+            last = con.execute(
+                "select uid, lineup, n_match from ("
+                "  select uid, lineup, n_match, ts, row_number() over"
+                "    (partition by uid order by ts desc) rn"
+                "  from matches where ts>=? and kind in ('normal','multi','draw')"
+                "   and exists (select 1 from json_each(matches.lineup)"
+                "               where json_each.value=?)"
+                ") where rn=1 order by ts desc limit 8", (since, int(pet_id))).fetchall()
+        finally:
+            con.close()
+        out = {"pet_id": pet_id, "players": [], "total_matches": 0,
+               "player_count": 0, "too_popular": False, "best": None}
+        if batches:
+            out.update({"lineup_only": True,
+                        "lineup_uids": int(uids or 0),
+                        "lineup_batches": int(batches or 0),
+                        "lineup_matches": int(msum or 0)})
+            examples = []
+            for uid_, lin, nm in last:
+                ids = [int(i) for i in json.loads(lin or "[]")]
+                names = _pet_names_in_db(data_dir, set(ids))
+                examples.append({
+                    "uid": int(uid_),
+                    "matches": int(nm or 0),
+                    "lineup": [{"id": i, "name": names.get(i, f"ID {i}")} for i in ids],
+                })
+            if examples:
+                out["lineup_examples"] = examples
+                out["lineup_example"] = examples[0]     # 兼容只读一个的调用方
+        return out
+
+    players = []
+    for uid, suit, m, w, d in rows:
+        m, w, d = int(m or 0), int(w or 0), int(d or 0)
+        players.append({
+            "uid": int(uid), "suit": suit or "-", "matches": m, "wins": w, "draws": d,
+            "rate": round((w + 0.5 * d) / m * 100, 1) if m else None,
+        })
+    n_uid = len({x["uid"] for x in players})
+    out = {
+        "pet_id": pet_id,
+        "players": players[:limit],
+        "total_matches": sum(x["matches"] for x in players),
+        "player_count": n_uid,
+        "too_popular": n_uid > limit,
+        "best": None,
+    }
+
+    # ── 挑参考阵容：从 matches 里取"带这只精灵的那几批"的 lineup ──
+    con = sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True)
+    try:
+        mrows = con.execute(
+            "select uid, suit_name, lineup, n_match, n_win, kind from matches"
+            " where ts>=? and kind in ('normal','multi','draw')"
+            " and exists (select 1 from json_each(matches.lineup) where json_each.value=?)",
+            (since, int(pet_id))).fetchall()
+    finally:
+        con.close()
+    import json as _json
+    agg: dict[tuple, dict] = {}
+    for uid, suit, lineup_json, nm, nw, kind in mrows:
+        try:
+            ids = [int(x) for x in _json.loads(lineup_json or "[]")]
+        except (ValueError, TypeError):
+            continue
+        if len(ids) < 9 or int(pet_id) not in ids:
+            continue
+        key = (int(uid), frozenset(ids))
+        slot = agg.setdefault(key, {"uid": int(uid), "suit": suit or "-", "order": ids,
+                                    "total": 0, "wins": 0, "draws": 0})
+        slot["order"] = ids
+        slot["total"] += int(nm or 0)
+        slot["wins"] += int(nw or 0)
+        if kind == "draw":
+            slot["draws"] += 1
+    if agg:
+        cands = list(agg.values())
+        for c in cands:
+            c["rate"] = (round((c["wins"] + 0.5 * c["draws"]) / c["total"] * 100, 1)
+                         if c["total"] else 0.0)
+        # 优先「>15 局 且 胜率 >60%」；有多个就取场次最多的
+        good = [c for c in cands if c["total"] > 15 and (c["rate"] or 0) > 60]
+        if good:
+            best = max(good, key=lambda c: c["total"])
+            best["why"] = "样本足（>15 局）且胜率 >60%"
+        else:
+            # 没有达标的：**胜率优先、场次次之**。
+            # ★ 别用「场次优先」——实测南霜那号会出现「9 局 27.8%」压过「3 局 66.7%」，
+            #   推荐一套一直输的阵容没有意义。
+            best = max(cands, key=lambda c: ((c["rate"] or 0), c["total"]))
+            best["why"] = "没有「>15 局且胜率>60%」的样本，这是相对最好的一套（样本偏少，仅供参考）"
+        names = _pet_names_in_db(data_dir, set(best["order"]))
+        best["lineup"] = [{"id": i, "name": names.get(i, f"ID {i}")} for i in best["order"]]
+        best["rate"] = round((best["wins"] + 0.5 * best["draws"]) / best["total"] * 100, 1) \
+            if best["total"] else None
+        out["best"] = best
+    return out
+
+
+async def render_lineup(uid: int, rows: list[dict], days: int = 30) -> bytes:
+    """阵容统计卡：每套 12 格一张卡（4×3 网格），出图。
+
+    ★ 版式刻意跟小苍星那张分开：他是 12 只挤一行、名字 id 混排，扫不动。
+      这里胜率放 22px 大字、每套独立卡片、12 只排 4×3，一眼能对比。
+    """
+    tot = sum(r["total"] for r in rows)
+    shown = rows[:10]          # 23 套全画出来图有 4000px 高，QQ 里翻不动；只画前 10
+    return await _render({
+        "mode": "lineup",
+        "title": f"{uid} 阵容统计（近 {days} 天）",
+        "generated_at": "",
+        "coverage": {},
+        "suits": [],
+        "dist": [],
+        "pets": [],
+        "groups": [],
+        "loadouts": [],
+        "lineups": shown,
+        "suit_shown": len(shown),
+        "suit_total": len(rows),
+        "uid": uid,
+        "rows": [],
+        "totals": {"matches": tot},
+    })
+
+
+async def render_pet_users(pet_name: str, data: dict, best_nick: str = "") -> bytes:
+    """单只精灵「谁在玩」卡（2026-12-02 加）。
+
+    版式：左上角大字是「N 个号在带」，下面是号/场次/胜率表（≤10 行），
+    再下面一张「参考阵容」卡（12 只 4×3 网格）—— 复用阵容卡那套网格样式。
+    """
+    return await _render({
+        "mode": "pet_users",
+        "title": f"{pet_name} —— 谁在玩",
+        "generated_at": "",
+        "coverage": {},
+        "suits": [],
+        "dist": [],
+        "pets": [],
+        "groups": [],
+        "loadouts": [],
+        "lineups": [],
+        "rows": [],
+        "totals": {},
+        "pu": data,
+        "best_nick": best_nick,
+    })
 
 
 async def render_player(uid: int, rows: list[dict],

@@ -24,6 +24,26 @@ td{padding:5px 8px;border-bottom:1px solid #1b2334}
 .g-A{background:#1f3a2c;color:#7fdca0}
 .g-B,.g-C,.g-D{background:#2a2f3d;color:#9aa7bb}
 .rng{color:#7f8ea8;font-size:11px}
+/* 人数列：淡色，让它退到"场次/胜率"后面 —— 它是辅助信息，不是主要判据 */
+.pnum{color:#8fa2bd}
+/* ── 单只精灵「谁在玩」卡（2026-12-02 加）── */
+.puhead{display:flex;align-items:baseline;gap:8px;margin:6px 0 12px}
+.puN{font-size:30px;font-weight:700;color:#67d0ff;font-variant-numeric:tabular-nums}
+.puL{font-size:14px;color:#9fb0c9}
+.purec{margin-left:auto;font-size:13px;color:#7f8ea8}
+table.putab{width:100%;border-collapse:collapse;font-size:13px}
+table.putab th{text-align:left;color:#7f8ea8;font-weight:600;font-size:11px;
+  padding:6px 8px;border-bottom:1px solid #24304a}
+/* ★ 2026-12-02 修：`.num` 是右对齐，但上面这条 `table.putab th` 更具体，把表头压成左对齐了
+   —— 于是「场/胜/平/胜率」的表头在左、数字在右，整列错开（鱼片当场指出）。 */
+table.putab th.num{text-align:right}
+table.putab td{padding:6px 8px;border-bottom:1px solid #1b2334}
+.pumore{margin-top:8px;color:#7f8ea8;font-size:12px}
+.pbest{margin-top:16px;background:#161e2e;border:1px solid #2f4262;border-radius:10px;padding:12px 14px}
+.pbesthead{font-size:14px;font-weight:700;color:#cfe3ff}
+.pbestwho{color:#8fd0ff;margin-left:8px}
+.pbeststat{color:#9fb0c9;font-weight:400;font-size:13px;margin-left:8px}
+.pbesttip{color:#7f8ea8;font-size:11px;margin-top:5px}
 .tot{margin-top:10px;padding:9px 12px;background:#1a2233;border-radius:8px;font-size:13px}
 .sect{margin-top:18px}
 .stitle{font-size:15px;font-weight:700;color:#cfe3ff;padding:0 0 7px;border-bottom:2px solid #2a3a55;margin-bottom:2px}
@@ -31,6 +51,11 @@ td{padding:5px 8px;border-bottom:1px solid #1b2334}
 /* ★ 2026-11-21 照小苍星成品图：套装标题行 / 表头行也占序号，整张表连排 */
 table.pets tr.suitrow td{background:#1b2740;color:#cfe3ff;font-size:14px;font-weight:700;
   padding:8px;border-top:2px solid #2f4262;border-bottom:1px solid #2f4262}
+/* ★ 2026-12-02 鱼片：套装标题行跟数据行太像，几个套装挤在一张长表里看着像合并了。
+   加强成"明显的新分区"：更亮的背景 + 3px 顶边 + 上方留白（gap 行）。 */
+table.pets tr.suitrow td{background:#22304d;color:#e6f0ff;font-size:15px;font-weight:700;
+  padding:11px 8px;border-top:3px solid #4d7fb8;border-bottom:1px solid #3a527a}
+table.pets tr.gaprow td{height:14px;padding:0;border:0;background:transparent}
 table.pets tr.subhdr td{background:#161d2c;color:#7f8ea8;font-size:11px;font-weight:600}
 table.pets tr.subhdr .name{font-weight:400}
 /* 单个号的「用什么打的」区块 */
@@ -41,6 +66,31 @@ table.pets tr.subhdr .name{font-weight:400}
 .chip i{color:#7f8ea8;font-style:normal;font-size:11px;margin-left:5px}
 /* 平局标记：胜率列带 * = 含平局，按 0.5 胜折算（所以会出现「0 胜但 50%」） */
 .dmark{color:#f0b24b;font-weight:700;margin-left:1px}
+/* ── 阵容统计卡（2026-12-01 加）──
+   刻意跟小苍星那张拉开：他们 12 只挤一行、名字和 id 混排，扫不动。
+   这里每套阵容**一张独立卡**，胜率放到 22px 大字，12 只排 4×3 网格。 */
+.lu{margin-top:12px;background:#161e2e;border:1px solid #24304a;border-radius:10px;padding:11px 13px}
+.luhead{display:flex;align-items:baseline;gap:12px;margin-bottom:9px}
+.lunum{min-width:24px;height:24px;border-radius:6px;background:#243b5c;color:#8fd0ff;
+  font-size:12px;font-weight:700;text-align:center;line-height:24px;padding:0 4px}
+.lurate{font-size:22px;font-weight:700;color:#67d0ff;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+.lurate.hi{color:#6ee7a8}
+.lurate.lo{color:#f0b24b}
+.lurec{color:#9fb0c9;font-size:13px}
+.lusuit{margin-left:auto;color:#8fa2bd;font-size:12px;background:#1a2233;
+  border:1px solid #24304a;border-radius:5px;padding:2px 9px;white-space:nowrap}
+/* 跨套装时不做逐只对比（整队本来就会换），只在套装标签里标一句 */
+.suitchg{color:#f0b24b;margin-right:6px;font-weight:600}
+.lugrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.lupet{background:#1a2233;border:1px solid #24304a;border-radius:6px;padding:5px 8px;
+  font-size:12px;display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+/* 相对上一套「换进来的」精灵：绿框 + 绿名 + 左上角小点，扫一眼就知道这套动了谁 */
+.lupet.new{border-color:#2f7a55;background:#14261d;box-shadow:inset 3px 0 0 #3fbf78}
+.lupet.new .luname{color:#7fe0a8}
+.lupet.new::before{content:"换";color:#3fbf78;font-size:10px;font-weight:700;
+  align-self:center;margin-right:2px;flex-shrink:0}
+.luname{color:#dfe8f7;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.luid{color:#5c6a83;font-size:10px;font-variant-numeric:tabular-nums;flex-shrink:0}
 footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 </style></head>
 <body><div class="wrap">
@@ -96,6 +146,67 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 {% endfor %}
 </table>
 
+{% elif mode == "lineup" %}
+{% for s in lineups %}
+<div class="lu">
+  <div class="luhead">
+    <span class="lunum">{{ loop.index }}</span>
+    <span class="lurate{% if s.rate is not none and s.rate >= 60 %} hi{% elif s.rate is not none and s.rate < 45 %} lo{% endif %}">
+      {%- if s.rate is not none %}{{ s.rate }}%{% else %}—{% endif -%}
+    </span>
+    <span class="lurec">{{ s.wins }} 胜 / {{ s.total }} 场{% if s.draws %}（含 {{ s.draws }} 平）{% endif %}</span>
+    <span class="lusuit">{% if s.suit_changed %}<span class="suitchg">换了套装</span>{% endif %}{{ s.suit }}</span>
+  </div>
+  <div class="lugrid">
+    {% for p in s.lineup %}
+    <div class="lupet{% if p.id in s.added %} new{% endif %}"><span class="luname">{{ p.name }}</span><span class="luid">{{ p.id }}</span></div>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+
+{% elif mode == "pet_users" %}
+{# 单只精灵「谁在玩」（2026-12-02 加）：≤10 个号 + 一套参考阵容 #}
+<div class="puhead">
+  <span class="puN">{{ pu.player_count }}</span><span class="puL">个号在带</span>
+  <span class="purec">合计 {{ pu.total_matches }} 场</span>
+</div>
+<table class="putab">
+<tr><th>米米号</th><th class="num">场</th><th class="num">胜</th><th class="num">平</th>
+    <th class="num">胜率</th><th>套装</th></tr>
+{% for p in pu.players %}
+<tr>
+  <td class="name">{{ p.uid }}</td>
+  <td class="num">{{ p.matches }}</td>
+  <td class="num">{{ p.wins }}</td>
+  <td class="num">{{ p.draws }}</td>
+  <td class="num">{{ p.rate if p.rate is not none else '-' }}%</td>
+  <td class="suit">{{ p.suit }}</td>
+</tr>
+{% endfor %}
+</table>
+{% if pu.player_count > pu.players|length %}
+<div class="pumore">…… 共 {{ pu.player_count }} 个号，只列前 {{ pu.players|length }} 个</div>
+{% endif %}
+
+{% if pu.best %}
+<div class="pbest">
+  <div class="pbesthead">
+    ▶ 参考阵容
+    <span class="pbestwho">{{ pu.best.uid }}{% if best_nick %}「{{ best_nick }}」{% endif %}</span>
+    <span class="pbeststat">{{ pu.best.total }} 局 · {{ pu.best.rate if pu.best.rate is not none else '-' }}%</span>
+  </div>
+  <div class="pbesttip">{{ pu.best.why }}</div>
+  <div class="lugrid">
+    {% for p in pu.best.lineup %}
+    <div class="lupet"><span class="luname">{{ p.name }}</span><span class="luid">{{ p.id }}</span></div>
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+<div class="pumore">没有找到带这只精灵的完整阵容（归因失败的局不进 lineup）</div>
+{% endif %}
+
 {% elif mode == "dist" %}
 <table>
 <tr><th>套装</th><th class="num">对局数</th><th class="num">使用人数</th><th>占全部对局</th></tr>
@@ -116,16 +227,20 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 {% set ns = namespace(n = 0) %}
 <table class="pets">
 {% for g in groups %}
+  {% if not loop.first %}<tr class="gaprow"><td colspan="8"></td></tr>{% endif %}
   {% set ns.n = ns.n + 1 %}
   <tr class="suitrow">
     <td class="no">{{ ns.n }}</td>
-    <td colspan="6"><b>{{ g.suit }}</b>{% if g.count %}　{{ g.count }} 只 · {{ g.matches }} 总场{% endif %}</td>
+    {# ★ 2026-12-02（二十二号鱼）：`g.matches` 是**各精灵 carry 场次之和**（人次场），
+       不是局数 —— 下面页脚写着「各精灵的场次不能相加」，这里却写成「总场」，
+       读的人会当成对局数（bot 就把它念成了「这套装 13 万场」）。改成「人次场」。 #}
+    <td colspan="7"><b>{{ g.suit }}</b>{% if g.count %}　{{ g.count }} 只 · 各精灵合计 {{ g.matches }} 人次场{% endif %}</td>
   </tr>
   {% set ns.n = ns.n + 1 %}
   <tr class="subhdr">
     <td class="no">{{ ns.n }}</td>
     <td>精灵</td><td class="num">胜率</td><td class="num">胜场</td>
-    <td class="num">总场</td><td class="num">分析得分</td><td>评级(D-SSS)</td>
+    <td class="num">人次场</td><td class="num">人数</td><td class="num">分析得分</td><td>评级(D-SSS)</td>
   </tr>
   {% for p in g.rows %}
   {% set ns.n = ns.n + 1 %}
@@ -135,6 +250,7 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
     <td class="num">{{ "%.2f"|format(p.rate) }}%{% if p.draws %}<span class="dmark">*</span>{% endif %}</td>
     <td class="num">{{ p.wins }}</td>
     <td class="num">{{ p.matches }}</td>
+    <td class="num pnum">{{ p.players if p.players is defined and p.players is not none else '-' }}</td>
     <td class="num">{{ "%.2f"|format(p.score) }}</td>
     <td><span class="g g-{{ p.grade }}">{% if p.grade_cn and p.grade_cn != p.grade %}{{ p.grade_cn }}({{ p.grade }}){% else %}{{ p.grade }}{% endif %}</span></td>
   </tr>
@@ -144,7 +260,7 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 {% if not groups %}
 {# 老看板 JSON 没有 pets_by_suit 时退回混排榜，别出空白图 #}
 <table>
-<tr><th class="no">#</th><th>精灵</th><th>套装</th><th class="num">胜率</th><th class="num">总场</th><th class="num">分析得分</th><th>评级</th></tr>
+<tr><th class="no">#</th><th>精灵</th><th>套装</th><th class="num">胜率</th><th class="num">人次场</th><th class="num">分析得分</th><th>评级</th></tr>
 {% for p in pets %}
 <tr>
   <td class="no">{{ loop.index }}</td>
@@ -161,12 +277,36 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 {% endif %}
 
 <footer>
+{% if mode == "pet_users" %}
+口径：<b>人数 / 场次</b>走 carry（携带口径，只含<b>归因成功</b>的局）；<b>参考阵容</b>走 matches
+的 lineup，两边场次差几场是正常的。只统计<b>竞技模式</b>，覆盖范围是榜单前 250 名。
+参考阵容优先「>15 局且胜率>60%」；没有就挑相对最好的，并在上方注明样本偏少 —— <b>样本少的阵容只作参考</b>。
+{% elif mode == "lineup" %}
+口径：<b>对局口径</b> —— 一场对局算 1 场，<b>不按携带的 12 只摊分</b>；
+所以这里的「场」和「战绩统计」里按精灵列的那些「场次」不是同一量级（那些是携带口径）。
+<b>带绿框「换」标的精灵</b> = 相对<b>上一套同一套装</b>换进来的；第一套没有上一套，不标。
+跨套装（比如从影翼裁决换到圣芒佑界）<b>不做逐只对比</b> —— 整队本来就会换，标了反而全是绿，只在套装标签上写「换了套装」。
+胜率 =（胜 + 平 × 0.5）/ 总场；<b>「平」只在王者 / 圣皇段判得准</b>（低段位分数不动可能只是没结算）。
+<b>只统计竞技模式</b>：狂野 / 专家 / 大师打了不算。只覆盖监控队列里的号（榜单前置名次），不是全服。
+{% if suit_total and suit_total > suit_shown %}
+本图只画前 {{ suit_shown }} 套（按场次排序），共 {{ suit_total }} 套。
+{% endif %}
+{% else %}
 口径：<b>携带口径</b> —— 一场对局赢，当时携带的精灵各记 1 场 1 胜，所以<b>各精灵的场次不能相加</b>
 （换过来：<b>1 局 ≈ 12 人次场</b>，「人次场」和「局」不是同一量级）；
+{# 这句只对精灵榜有意义：只有它有「套装标题行」。玩家战绩卡（mode=player）没有那行，
+   写进去会让人在图上到处找一个不存在的标题行。 #}
+{% if mode == "pets" %}
+<b>套装标题行那个「各精灵合计 N 人次场」就是本套装下各精灵场次的加总</b>，不是这套装打了 N 局
+—— 想知道套装打了多少局，看「套装战绩汇总」那张（那是对局口径）。
+{% endif %}
 平局按 0.5 胜计（胜率带 <span class="dmark">*</span> 的精灵里有平局，所以会出现「0 胜但 50%」——
 这个「胜率」其实是<b>得分率</b>，平局算半胜）；分析得分 = 矫正胜率经 log² 场次权重与 atan 压缩后的 0~100 分；
 评级按分档（SSS≥88 / SS≥80 / S≥71 / A≥62 / B≥40 / C≥25 / D&lt;25）。
 <b>只统计竞技模式</b>：狂野 / 专家 / 大师的对局不在内，所以「我打得比这多」是正常的。
 数据只覆盖监控队列里的号（榜单前列），不是全服。
+<b>人数</b> = 带过它的号数（同一个号反复带只算 1 次）。<b>人少但场次多 = 少数人专精在用</b>，
+不等于这精灵弱（如裂岩·艾克特希 1 人 511 场 64%）；想单查某只精灵谁在玩 → <code>report cold 名字</code>。
+{% endif %}
 </footer>
 </div></body></html>
