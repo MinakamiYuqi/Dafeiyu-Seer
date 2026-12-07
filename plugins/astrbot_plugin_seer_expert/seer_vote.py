@@ -170,8 +170,9 @@ def probe_latest_sync(key: int, *, account: str | None = None,
     out: dict = {
         "key": key, "label": label, "sub_key": 0,
         "rows": [], "error": None, "tried": [],
-        # 当期（最近的周五）有没有投票数据。False = 官方还没开投票，
-        # 命中 sub_key 就是「上期」或更早。输出层要据此说明，别让群友误以为是当期。
+        # ★ 2026-12-04 起 `current_open` **不再当判据用**（它只表示「第一个候选期次有没有数据」，
+        #   而服务端常常晚一期才建新期次，这个 False 并不代表"投票没开"）。
+        #   判断「哪个池在投」改用 analyse_pools_sync（票数分化度 + 快照对比）。
         "current_open": False,
         "current_period": 0,
     }
@@ -244,18 +245,24 @@ def format_vote(data: dict, *, limit: int = 20) -> str:
         note = f"（试了 {len(tried)} 个期次）" if tried else ""
         return (
             f"{data.get('label', '')} 投票榜目前没有数据{note}。\n"
-            "池子刚更新时投票还没开始，通常要等官方开投票。"
+            "两说：可能服务端这一期还没建，也可能是账号/接口临时异常 —— 过一会儿再试一次。"
         )
     lines = [
         f"{data['label']} 投票榜 · {_fmt_period(data.get('sub_key'))} 期"
         f"（共 {len(rows)} 项）"
     ]
-    # 当期没开投票时，命中的是上期 —— 必须说清楚，否则群友会以为这是当前的
-    if not data.get("current_open"):
-        cur = data.get("current_period") or 0
+    # ★ 2026-12-04（二十二号鱼）：**别断言「投票还没开始」**。
+    #   实测：日历上「最近的周五」是 12-04，但服务端那一期 0 条、11-27 期有数据。
+    #   原代码据此判 current_open=False 并输出「当期投票还没开始」，而群友那边限三投票
+    #   **当天就已经在投了**（数据就挂在 11-27 这一期下）→ 说"还没开始"是假消息。
+    #   现在只陈述事实：命中的是哪一期、服务端最新到哪一期，不下"开没开"的结论。
+    hit = data.get("sub_key") or 0
+    latest = data.get("current_period") or 0
+    if hit and latest and hit != latest:
         lines.append(
-            f"⚠ 当期（{_fmt_period(cur)}）的投票还没开始，"
-            f"下面是最近一期有数据的 {_fmt_period(data.get('sub_key'))} 期。"
+            f"（服务端当前能查到的最新一期是 {_fmt_period(hit)}；"
+            f"{_fmt_period(latest)} 那一期还没有数据返回 —— 新旧不一定是没开，"
+            f"服务端常常晚一期才建。）"
         )
     for i, r in enumerate(rows[:limit], 1):
         nm = r.get("name") or f"#{r.get('id')}"
@@ -265,9 +272,152 @@ def format_vote(data: dict, *, limit: int = 20) -> str:
     return "\n".join(lines)
 
 
+# ── 双池分析：这一期到底在投哪个池 ────────────────────────────────────────
+# ★ 2026-12-04（二十二号鱼）：群友反馈两点 ——
+#   ① 限三投票当天开始了，但问「投票」默认还是出限二；
+#   ② 问「限三投票」数据是对的，可工具嘴上说「是 27 号的旧数据，投票还没开始」。
+#   ②是假消息：数据就是当期在投的。实测（2026-12-04 22:24，sub_key=20261127）：
+#       key=191 限2：20 条，579/578/578/578/578 —— **几乎全同票 = 上一轮已封盘的结果**
+#       key=192 限3：30 条，567/518/503/…        —— **梯度明显 = 正在投**
+#   「一期只投一个池」仍然成立，只是服务端把**上一个池的最终结果**留在同一个期号下，
+#   所以光看「有没有数据」分不出谁在投，得看票数是不是还在分化/变化。
+
+#: 榜首前 5 名的极差 / 榜首票数，低于这个值判「已封盘»
+SETTLED_SPREAD = 0.05
+
+
+def _spread_ratio(rows: list[dict]) -> float:
+    """票数分散度 = (第1名 - 第5名) / 第1名。封盘后大家票数趋同，这个值趋近 0。"""
+    scores = sorted((int(r.get("score") or 0) for r in rows), reverse=True)
+    if len(scores) < 5 or scores[0] <= 0:
+        return 0.0
+    return (scores[0] - scores[4]) / scores[0]
+
+
+def _vote_snap_path():
+    """快照文件位置：**只在运行时布局（plugin_data）落盘**。
+
+    开发态（直接跑工作区代码）返回 None —— 免得在工作区插件目录里长出一个
+    vote_snap.json，被 sync 当成插件文件带到实例去。
+    """
+    from pathlib import Path
+    here = Path(__file__).resolve()
+    pdata = here.parents[2] / "plugin_data" / "astrbot_plugin_seer_expert"
+    if pdata.is_dir():
+        return pdata / "vote_snap.json"
+    return None
+
+
+def _load_snap() -> dict:
+    import json
+    p = _vote_snap_path()
+    if not p or not p.is_file():
+        return {}
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_snap(snap: dict) -> None:
+    import json
+    p = _vote_snap_path()
+    if not p:
+        return
+    try:
+        p.write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def analyse_pools_sync(*, account: str | None = None, password: str | None = None,
+                       names: dict[int, str] | None = None) -> dict:
+    """两个池都探一遍，判断这一期哪个池在投。
+
+    判据按可靠性排序：
+      ① **票数快照对比** —— 和上次查询比，票数变了 = 那个池在投（最硬）
+      ② **票数分散度** —— 前 5 名几乎同票 = 已封盘；有明显梯度 = 在投（启发式）
+      ③ 都判不出来 → 取分散度大的那个；还平手就按「限3 是新池」优先
+
+    返回::
+
+        {"period": 20261127,
+         "pools": {"191": {...}, "192": {...}},
+         "active": 192, "basis": "snap|spread|fallback|none", "why": "..."}
+    """
+    out: dict = {"period": 0, "pools": {}, "active": 0, "basis": "none", "why": ""}
+    snap = _load_snap()
+    new_snap: dict = {}
+    for key in VOTE_KEYS:
+        d = probe_latest_sync(key, account=account, password=password, names=names)
+        rows = d.get("rows") or []
+        sub = int(d.get("sub_key") or 0)
+        out["pools"][str(key)] = {
+            "key": key,
+            "label": VOTE_KEYS[key][0],
+            "sub_key": sub,
+            "count": len(rows),
+            "top": int(rows[0].get("score") or 0) if rows else 0,
+            "spread": round(_spread_ratio(rows), 4),
+            "rows": rows,
+            "error": d.get("error"),
+        }
+        if rows:
+            out["period"] = max(out["period"], sub)
+            new_snap[str(key)] = {
+                "period": sub,
+                "scores": {str(r.get("id")): int(r.get("score") or 0) for r in rows},
+            }
+
+    have = [k for k, p in out["pools"].items() if p["count"]]
+    if not have:
+        out["why"] = "两个池都没数据"
+        return out
+    if len(have) == 1:
+        out["active"] = int(have[0])
+        out["basis"] = "only"
+        out["why"] = "只有一个池有数据"
+        _save_snap(new_snap)
+        return out
+
+    # ① 快照对比：同一期次里票数有变化 = 在投
+    moving = []
+    for k in have:
+        old = (snap or {}).get(k) or {}
+        cur = new_snap.get(k) or {}
+        if old.get("period") == cur.get("period") and old.get("scores") != cur.get("scores"):
+            moving.append(k)
+    _save_snap(new_snap)
+    if len(moving) == 1:
+        out["active"] = int(moving[0])
+        out["basis"] = "snap"
+        out["why"] = "和上次查询比，只有这个池的票数在变"
+        return out
+
+    # ② 分散度：梯度大的是在投的
+    loose = [k for k in have
+             if out["pools"][k]["spread"] >= SETTLED_SPREAD]
+    if len(loose) == 1:
+        out["active"] = int(loose[0])
+        out["basis"] = "spread"
+        out["why"] = (f"这个池票数还在分化（前5名极差 {out['pools'][loose[0]]['spread'] * 100:.0f}%），"
+                      "另一个池票数已经齐平（上一轮封盘）")
+        return out
+
+    # ③ 兜底：分散度大的那个；平手取限3（新池先开）
+    ranked = sorted(have, key=lambda k: (-out["pools"][k]["spread"], -int(k)))
+    out["active"] = int(ranked[0])
+    out["basis"] = "fallback"
+    out["why"] = "两个池都判断不出明显在投，按票数分散度取大的（平手优先限3）"
+    return out
+
+
+async def analyse_pools(**kw) -> dict:
+    return await asyncio.to_thread(analyse_pools_sync, **kw)
+
+
 async def query_vote(key: int, sub_key: int = 0, **kw) -> dict:
     return await asyncio.to_thread(query_vote_sync, key, sub_key, **kw)
-
 
 async def probe_latest(key: int, **kw) -> dict:
     return await asyncio.to_thread(probe_latest_sync, key, **kw)

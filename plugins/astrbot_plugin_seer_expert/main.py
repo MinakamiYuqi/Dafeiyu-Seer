@@ -7498,9 +7498,10 @@ Args:
 
     # ── 巅峰投票榜出图（2026-11-14 加）─────────────────────────────
     # 数据来自游戏协议 cmd 4481（seer_vote），不是本地库。
-    # 实测规律：限2 和限3 交替投票，一期只投一个池。
-    #   20261030 期 → 限2 有数据
-    #   20261106 期 → 限3 有数据
+    # 实测（2026-12-04 补正）：限2 / 限3 的数据**可能同时挂在同一期下**。
+    #   封盘的那个票数已经齐平（579/578/578/578/578），正在投的有明显梯度（567/518/503…）。
+    #   早期记录（20261030 只有限2、20261106 只有限3）是「另一池当时 0 条」，
+    #   不能据此说「一期只投一个池」—— 那会让「谁在投」判断失准。
     # 服务端 sub_key=0 不给默认期次，所以只能自动探测（probe_latest，约 0.5s）。
 
     async def _render_vote(self, mode: str):
@@ -7509,16 +7510,13 @@ Args:
         from .seer_vote import VOTE_KEYS, probe_latest
 
         m = str(mode or "").strip()
-        # 说法 → key
-        key = 191
+        # 说法 → 明确指定的池；**没指定就不再默认限2**（见下面 analyse_pools 那段注释）
+        explicit = 0
         if any(w in m for w in ("限3", "限三", "准限", "192")):
-            key = 192
+            explicit = 192
         elif any(w in m for w in ("限2", "限二", "限俩", "191")):
-            key = 191
-        elif "限" in m or not m:
-            key = 191            # 默认限2
-        if "限3" in m or "限三" in m or "准限" in m:
-            key = 192
+            explicit = 191
+        key = explicit or 191
         label = VOTE_KEYS.get(key, ("", 0))[0]
 
         # 账号密码：优先插件配置，回落环境变量
@@ -7535,7 +7533,26 @@ Args:
                 "查投票需要赛尔号小号：填插件配置 seer_account / seer_password，或设环境变量 SEER_ACCOUNT / SEER_PASSWORD。\n"
                 "（同一个米米号只能一个人在线，建议用专用小号）"
             )
-        data = await probe_latest(key, account=_acc, password=_pwd)
+        # ★ 2026-12-04（二十二号鱼）：默认不再写死限2。
+        #   群友「限三投票今天开始了，问『投票』还出限二」——限2/限3 可能同时挂在同一期下，
+        #   光看有没有数据分不出谁在投（限2 那份是上一轮封盘结果，票数已经齐平）。
+        #   没指定池就两个都探，按「票数还在变 / 还在分化」自动挑，见 seer_vote.analyse_pools。
+        _ana = None
+        if explicit:
+            data = await probe_latest(key, account=_acc, password=_pwd)
+        else:
+            from .seer_vote import analyse_pools
+            _ana = await analyse_pools(account=_acc, password=_pwd)
+            key = int(_ana.get("active") or 191)
+            label = VOTE_KEYS.get(key, ("", 0))[0]
+            _p = (_ana.get("pools") or {}).get(str(key)) or {}
+            data = {
+                "label": label,
+                "sub_key": _p.get("sub_key") or 0,
+                "rows": _p.get("rows") or [],
+                "error": _p.get("error"),
+                "current_period": _ana.get("period") or 0,
+            }
         if data.get("error"):
             return None, data, data["error"]
         rows = data.get("rows") or []
@@ -7543,20 +7560,24 @@ Args:
             tried = len(data.get("tried") or [])
             return None, data, (
                 f"{label} 投票榜目前没有数据（试了 {tried} 个期次）。\n"
-                "池子刚更新时投票还没开始，等官方开投票再来。"
+                "两说：可能服务端这一期还没建，也可能是账号/接口临时异常 —— 过一会儿再试一次。"
             )
 
         from .seer_vote import _fmt_period
         note = (
-            "限2 和限3 是交替投票的，一期只投一个池；"
-            "榜上票数最高的前 12 名（限2）/ 前 25 名（限3）就是下一期生效的池子。"
+            "限2 和限3 的投票可能同时挂在同一期下；榜上票数最高的前 12 名（限2）/ 前 25 名（限3）"
+            "就是下一期生效的池子。"
         )
-        if not data.get("current_open"):
-            note = (
-                f"⚠ 当期（{_fmt_period(data.get('current_period') or 0)}）的投票还没开始，"
-                f"这张是最近一期有数据的 {_fmt_period(data.get('sub_key') or 0)} 期。\n"
-                + note
-            )
+        # 没指定池时告诉群友「为什么给你出的是这个池」，不然会以为又出错了
+        if _ana and _ana.get("basis") in ("snap", "spread", "only", "fallback"):
+            note = f"（自动选的池：{label} —— {_ana.get('why') or '这期只有它有数据'}）\n" + note
+        # ★ 2026-12-04（二十二号鱼）：原来这里判 `not current_open` 就写「当期投票还没开始」，
+        #   实测是**假消息**：日历最近周五是 12-04、服务端那期没数据，而 11-27 期**两个池都有**，
+        #   群友那边限三投票当天就在投了。现在只陈述期次事实，不下"开没开"的结论。
+        # ★ 2026-12-06（二十三号鱼）：连"陈述期次"也省了 —— 图标题已经写了哪一期，
+        #   再补「最新一期是 X；Y 那一期没数据」等于期次说两遍，后半句还是推断
+        #   （可能是晚建，也可能是接口临时异常，拿不到就别替服务端解释）。
+        #   bot 2026-12-05 复验明确建议只留期次本身，这里留白。
         try:
             blob = await render_vote_card(
                 key, rows,
@@ -7579,18 +7600,21 @@ Args:
         （官方名单用 seer_pool）。
 
         # 参数
-        pool: 「限2」「限3」或留空。留空默认限2。
-              **注意：限2 和限3 是交替投票的**，一期只投一个池。
-              如果问的池子当期没投，会自动找到最近一期投过它的。
+        pool: 「限2」「限3」或留空。**留空 = 自动判断这一期在投哪个池**。
+              ★ 2026-12-04 实测：限2 / 限3 的**数据会同时挂在同一期下** ——
+              封盘的那个票数已经齐平（如 579/578/578/578/578），正在投的有明显梯度
+              （如 567/518/503/…）。所以「有没有数据」分不出谁在投，
+              没指定就先比票数分化度、再比两次查询的票数变化。
+              自动选的池会写在图的说明行里。
+              **别再说「当期投票还没开始」** —— 那是假消息，数据就是当期在投的。
 
         # 数据
         游戏协议 cmd 4481 的日榜，实时拉取（不是本地缓存）。
         图上有期次日期和票数条形。
 
         Args:
-            pool(string): 「限2」或「限3」。留空默认限2。
-                限2 和限3 是交替投票的，一期只投一个池；
-                问的池子当期没投时会自动找最近一期投过它的。
+            pool(string): 「限2」或「限3」；留空则自动判断这一期在投哪个池
+                （限2/限3 可能同时挂在同一期下，封盘的那个票数已齐平）。
         """
         blob, data, err = await self._render_vote(pool)
         if blob is None:
@@ -7601,8 +7625,11 @@ Args:
         period = data.get("sub_key") or 0
         from .seer_vote import _fmt_period
         head = f"{label} 投票榜（{_fmt_period(period)} 期，{len(data.get('rows') or [])} 项）"
-        if not data.get("current_open"):
-            head += f"（当期 {_fmt_period(data.get('current_period') or 0)} 还没开投票，这是最近一期）"
+        # ★ 2026-12-04（二十二号鱼）：别再写「当期还没开投票」——
+        #   实测服务端常常晚一期才建新期次号，查到的期次比日历旧**不代表没开**，
+        #   数据本身就是当期在投的（群友当场抓到过这句假消息）。
+        # ★ 2026-12-06（二十三号鱼）：head 里已经有「（YYYY-MM-DD 期，N 项）」了，
+        #   后面再补一句期次 = 同一件事说两遍，还夹一句拿不到的推断。整段去掉。
         if sent:
             return head + "\n图已发出。前三名：" + "、".join(
                 f"{r.get('name') or r.get('id')}({r.get('score')}票)"
@@ -7630,12 +7657,9 @@ Args:
         label = data.get("label") or ""
         period = data.get("sub_key") or 0
         from .seer_vote import _fmt_period
-        tail = "" if data.get("current_open") else (
-            f"（当期 {_fmt_period(data.get('current_period') or 0)} 还没开投票，"
-            f"这是最近一期 {_fmt_period(period)}）"
-        )
+        # 同上：期次已经在文字里了（「… 投票榜（YYYY-MM-DD 期）」），不再补推断
         if sent:
-            yield event.plain_result(f"{label} 投票榜（{_fmt_period(period)} 期）{tail}")
+            yield event.plain_result(f"{label} 投票榜（{_fmt_period(period)} 期）")
         else:
             yield event.plain_result(
                 f"{label} 投票榜（{_fmt_period(period)} 期）的图没发出去，先给你文字版：\n"
