@@ -141,7 +141,7 @@ cp -r Dafeiyu-Seer/plugins/astrbot_plugin_seer_info    <AstrBot 目录>/data/plu
 
 | 文件 | 内容 | 大小 |
 |---|---|---|
-| [seer_pet_configs.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/download/v1.1.1/seer_pet_configs.zip) | 72 只精灵的配置图 + 面板数据（97 张） | 68 MB |
+| [seer_pet_configs.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/download/v1.2.0/seer_pet_configs.zip) | 84 只精灵的配置图 + 面板数据（132 张，2026-12-15 更新） | 75 MB |
 | [seer_milk_dragon.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/download/v1.1.1/seer_milk_dragon.zip) | 26 张奶龙恶搞图 | 43 MB |
 
 **解压到**：
@@ -925,6 +925,8 @@ https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_pl
 |---|---|
 | 战绩卡与口径升级 | 个人战绩卡新增每日星数**战力曲线**；平局权重统一调整为 **0.25 胜**（`arena_caliber.py` 唯一真源）；「竞技」池统一走 `POOL_GROUPS` 真源（`/池子 限制` 只给限 2，`/池子 竞技` 给限 0/2/3 三档）；投票回执补齐官方时间窗口 |
 | 关键 Bug 修复 | 补回丢失的 `cmd_unbind`（修 `/兑换记录` 误触发解绑）；修复目标面板学习力反推漏 `await`；修复 `seer_equip_compare` 查未知装备名时的排序 `TypeError`；修复服务小号自己查自己永远报在线的兑换死锁；`seer_dev_*` / `seer_read_code` 补齐管理员鉴权；泛化调用 `seer_config_card` 时若图库已有群友投稿自动附带提示 |
+
+- **群友配置图库同步更新**：`seer_pet_configs.zip` 扩充至 **84 只精灵 / 132 张配置图（75 MB）**（较 v1.1.1 新增 12 只精灵、+35 张投稿，已脱敏去 `uploader` 哈希）
 
 ### 2026-12-03 · v1.1.4
 
