@@ -107,3 +107,57 @@ def test_workspace_matches_runtime(audit):
                 diffs.append(f"{plugin}/{rel} 内容不同")
 
     assert not diffs, "工作区和运行版没同步：\n" + "\n".join(f"  {d}" for d in diffs)
+
+
+# ── ⑤ 模块级未定义变量/漏导入守卫（防 NameError: asyncio 等回归）──────────
+def test_no_undefined_module_names():
+    import ast
+    import builtins
+
+    plugin_dir = Path(__file__).resolve().parents[1]
+    builtin_names = set(dir(builtins)) | {
+        "__file__", "__name__", "__doc__", "__package__", "__spec__", "__all__", "__annotations__"
+    }
+    bad = []
+    for p in sorted(plugin_dir.rglob("*.py")):
+        if any(part in p.parts for part in ("__pycache__", ".pytest_cache", "_xm", "tests")):
+            continue
+        tree = ast.parse(p.read_text(encoding="utf-8"), str(p))
+        if any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names) for n in ast.walk(tree)):
+            continue
+        defined = set(builtin_names)
+        ann_nodes = set()
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                defined.add(node.name)
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    if node.returns:
+                        ann_nodes.update(id(s) for s in ast.walk(node.returns))
+                    for a in (node.args.posonlyargs + node.args.args + node.args.kwonlyargs
+                              + ([node.args.vararg] if node.args.vararg else [])
+                              + ([node.args.kwarg] if node.args.kwarg else [])):
+                        defined.add(a.arg)
+                        if a.annotation:
+                            ann_nodes.update(id(s) for s in ast.walk(a.annotation))
+            elif isinstance(node, ast.AnnAssign) and node.annotation:
+                ann_nodes.update(id(s) for s in ast.walk(node.annotation))
+            elif isinstance(node, ast.Import):
+                for a in node.names:
+                    defined.add((a.asname or a.name).split(".")[0])
+            elif isinstance(node, ast.ImportFrom):
+                for a in node.names:
+                    if a.name != "*":
+                        defined.add(a.asname or a.name)
+            elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+                defined.add(node.id)
+            elif isinstance(node, ast.ExceptHandler) and node.name:
+                defined.add(node.name)
+            elif isinstance(node, ast.alias):
+                defined.add((node.asname or node.name).split(".")[0])
+            elif isinstance(node, ast.arg):
+                defined.add(node.arg)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                if id(node) not in ann_nodes and node.id not in defined:
+                    bad.append(f"{p.relative_to(plugin_dir)}:{node.lineno} 未定义 `{node.id}`")
+    assert not bad, "发现疑似漏导入/未定义名称：\n" + "\n".join(bad)

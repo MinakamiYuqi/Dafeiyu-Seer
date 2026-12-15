@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import os
 import time as _time
@@ -135,9 +136,6 @@ async def render_roster_card(roster: dict, *, lookup, target=None, viewport_widt
     pool_of : callable(精灵名) -> list[str]，可选
         返回这只精灵所在的巅峰池名（如「限制池（限2）」）。给了就在卡上画角标。
     """
-    import jinja2
-    from playwright.async_api import async_playwright
-
     pets = []
     for p in roster.get("pets") or []:
         pid = int(p.get("id") or 0)

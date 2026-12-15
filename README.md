@@ -164,6 +164,30 @@
       <sub>顶上直出每日星数战力折线与净变化（平局按 1/4 胜计），下方按套装拆解「最近到底在拿什么打」。</sub>
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <div align="center"><b>⑨ 个人主页 4 格展示位（<code>/展示位</code>）</b></div>
+      <p align="center"><img src="assets/showcase.jpg" width="100%" alt="个人主页4格展示位精配卡"></p>
+      <sub>走只读 41298 协议，一图看清皮肤头像、天赋、性格、学习力六项，以及<b>三槽刻印名、等级与宝石</b>。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <div align="center"><b>⑩ 「谁在玩这只精灵」（<code>seer_pet_users</code>）</b></div>
+      <p align="center"><img src="assets/pet_users.jpg" width="100%" alt="谁在玩某精灵与参考阵容"></p>
+      <sub>查冷门绝活哥或热门体系：左上直接给出携带人数与总场次，下方附带高胜率 4×3 参考阵容。</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <div align="center"><b>⑪ 精灵高清立绘与皮肤查询（<code>seer_info</code>）</b></div>
+      <p align="center"><img src="assets/illustration.jpg" width="88%" alt="群聊查询精灵高清原画立绘"></p>
+      <sub>群里 @大肥鱼 喊一声「XX 原画 / 立绘」，秒出高清图；支持全库 4,900+ 精灵本体与皮肤四级回退。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <div align="center"><b>⑫ 个人近 30 天阵容演变统计</b></div>
+      <p align="center"><img src="assets/arena_lineups.jpg" width="76%" alt="个人近30天阵容演变统计"></p>
+      <sub>按场次排序展示全部 4×3 阵容胜率，同套装相对上一套换进来的精灵自动标上醒目的<b>绿框「换」标</b>。</sub>
+    </td>
+  </tr>
 </table>
 
 <details>

@@ -3753,11 +3753,6 @@ class SeerExpertPlugin(Star):
         """
         # 2026-11-19 鱼片：去掉「必须 @」的限制 —— bot 自己决定要不要调这个工具，
         # 不需要用 @ 当门槛（模型不会因为别人的指令就乱调）。
-        gw = self._gateway_client()
-        if gw is not None:
-            gw_data = await gw.query_showcase(int(target))
-            if isinstance(gw_data, dict):
-                return gw_data
         acc, pwd = self._seer_creds()
         if not acc or not pwd:
             return "查询失败：服务账号没配。填插件配置 seer_account / seer_password，或设环境变量 SEER_ACCOUNT / SEER_PASSWORD。"
@@ -3799,11 +3794,6 @@ class SeerExpertPlugin(Star):
         """
         # 2026-11-19 鱼片：去掉「必须 @」的限制 —— bot 自己决定要不要调这个工具，
         # 不需要用 @ 当门槛（模型不会因为别人的指令就乱调）。
-        gw = self._gateway_client()
-        if gw is not None:
-            gw_data = await gw.query_showcase(int(target))
-            if isinstance(gw_data, dict):
-                return gw_data
         acc, pwd = self._seer_creds()
         if not acc or not pwd:
             return "查询失败：服务账号没配。填插件配置 seer_account / seer_password，或设环境变量 SEER_ACCOUNT / SEER_PASSWORD。"
@@ -3824,7 +3814,7 @@ class SeerExpertPlugin(Star):
                 if data is None:
                     data = await query_roster_async(target, acc, pwd,
                                                     pool_of=self._pool_of)
-                    if not data.get("error") and data.get("roster", {}).get("pets"):
+                    if not data.get("error") and data.get("roster", {}).get("pets") and data.get("image"):
                         self._seer_cache[key] = (time.time(), data)
         if data.get("error"):
             return f"查询失败：{data['error']}"
@@ -3834,7 +3824,12 @@ class SeerExpertPlugin(Star):
         if path and os.path.isfile(path):
             _ok = await self._send_image(event, path, "阵容图")
             if not _ok:
-                return format_roster(data) + "\n（图没发出去）"
+                return format_roster(data) + "\n（阵容图发送失败，本次仅返回文字，请勿声称已发图）"
+        elif (data.get("roster") or {}).get("pets"):
+            warns = "; ".join(data.get("warnings") or [])
+            if warns:
+                logger.warning("[seer_roster] 未生成阵容图：%s", warns)
+            return format_roster(data) + "\n（阵容图渲染失败，本次仅返回文字，请勿声称已发图）"
         return format_roster(data)
 
     @llm_tool(name="seer_online")
@@ -3844,11 +3839,6 @@ class SeerExpertPlugin(Star):
         Args:
             account(string): 纯数字米米号
         """
-        gw = self._gateway_client()
-        if gw is not None:
-            gw_data = await gw.query_showcase(int(target))
-            if isinstance(gw_data, dict):
-                return gw_data
         acc, pwd = self._seer_creds()
         if not acc or not pwd:
             return "查询失败：服务账号没配。填插件配置 seer_account / seer_password，或设环境变量 SEER_ACCOUNT / SEER_PASSWORD。"
