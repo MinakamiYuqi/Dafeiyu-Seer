@@ -142,9 +142,9 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <div align="center"><b>⑤ 查 12 格出战与待命阵容</b></div>
-      <p align="center"><img src="assets/roster.jpg" width="100%" alt="查阵容"></p>
-      <sub>报一个米米号，6 出战 + 6 待命全扒出来，还能配合语音把阵容念给你听。</sub>
+      <div align="center"><b>⑤ 查 12 格出战与待命阵容（带全套角标）</b></div>
+      <p align="center"><img src="assets/roster.jpg" width="76%" alt="查12格出战与待命阵容卡"></p>
+      <sub>报一个米米号，6 出战 + 6 待命直出高清阵容卡：自带<b>大师竞技点数 / 限二限三 / 皮肤 / 首发金框 / 刻印槽数</b>角标。</sub>
     </td>
     <td width="50%" valign="top">
       <div align="center"><b>⑥ 查巅峰四模式战绩</b></div>
