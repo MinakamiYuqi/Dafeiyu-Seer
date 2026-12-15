@@ -79,6 +79,12 @@ def _fmt_sub_key(sub_key: int) -> str:
     return s or "未标注"
 
 
+#: 卡片版号。**改动了卡片结构/文案就把这个日期改掉** —— 图脚会印出来，
+#: 这样「跑的是新版还是旧版」不用猜、不用翻代码，看一眼图就知道。
+#: （2026-12-10 加：为这个跟 bot 来回扯了两轮，值。）
+CARD_REV = "2026-12-10a"
+
+
 async def render_vote_card(
     key: int,
     rows: list[dict],
@@ -87,6 +93,11 @@ async def render_vote_card(
     lookup,
     title: str = "",
     note: str = "",
+    cutoff: int = 0,
+    bound: int = 0,
+    window_text: str = "",
+    window_label: str = "本期",
+    stamp: str = "",
     viewport_width: int = 820,
     timeout_ms: int = 30000,
 ) -> bytes:
@@ -99,6 +110,12 @@ async def render_vote_card(
     sub_key : 期次（20261030 这种），只用于标题显示
     lookup : callable(pid) -> dict | None，返回 {"name", "resource_id"}
     note : 底部说明（例如「本期只投限2，限3 在上一期」）
+    cutoff : 「必定进池」的分界。限2 传 6、限3 传 15 —— 官方原文：前 6 / 前 15
+             **必定进池**，再往后「根据环境表现决定」。0 = 不画分界。
+    bound : 「待定区」的上界。限2 传 12、限3 传 25 —— 官方原文只把 7~12 / 16~25
+             列入「按表现决定」，**再往后本轮不参与**。超出的行画成灰的。0 = 不灰。
+    window_text : 本期起止（如「12-04 12:00 ~ 12-10 00:00（已结束）」），空则不显示
+    stamp : 采集时刻，放进标题区（比藏页脚显眼）
     """
     import jinja2
     from playwright.async_api import async_playwright
@@ -127,42 +144,47 @@ async def render_vote_card(
             "rid": rid,
         })
 
-    async with aiohttp.ClientSession() as s:
-        for it in items:
-            raw = await _fetch_head(s, it["rid"])
-            it["img"] = _data_uri(raw) if raw else ""
+    try:
+        from .render_core import data_uri as _du, fetch_assets_batch, render_template_to_bytes
+    except ImportError:  # pragma: no cover
+        from render_core import data_uri as _du, fetch_assets_batch, render_template_to_bytes
+
+    fetched = await fetch_assets_batch(
+        "head", [it["rid"] for it in items if it.get("rid")], concurrency=12, timeout_sec=12.0, min_bytes=200
+    )
+    for it in items:
+        raw = fetched.get(it["rid"], b"")
+        it["img"] = _du(raw) if raw else ""
 
     ctx = {
         "title": title or f"巅峰圣战投票 · {label}",
         "subtitle": f"{_fmt_sub_key(sub_key)} 期｜共 {len(items)} 项",
+        "window_text": window_text,
+        "window_label": window_label or "本期",
+        "stamp": stamp or _time.strftime("%Y-%m-%d %H:%M"),
+        "cutoff": int(cutoff or 0),
+        "bound": int(bound or 0),
         "note": note or "",
         "rows": items,
-        "footer_left": "游戏内日榜 (cmd 4481) · 玩家投票结果",
-        "footer_right": _time.strftime("%Y-%m-%d %H:%M"),
+        "footer_left": f"游戏内日榜 (cmd 4481) · 玩家投票结果 · v{CARD_REV}",
+        "footer_right": "",
     }
-
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(_TPL_DIR), autoescape=False)
-    html = env.get_template(_TPL_FILE).render(**ctx)
 
     scale = _pick_scale(len(items))
     logger.info("[vote_card] key=%s：%d 项 → DPR %.1f", key, len(items), scale)
 
-    async with async_playwright() as pw:
-        browser = await pw.chromium.launch()
-        try:
-            bctx = await browser.new_context(
-                viewport={"width": viewport_width, "height": 800},
-                device_scale_factor=scale,
-            )
-            page = await bctx.new_page()
-            await page.set_content(html, wait_until="networkidle", timeout=timeout_ms)
-            await page.wait_for_timeout(400)
-            el = await page.query_selector(".wrap")
-            shot_kw = {"type": "jpeg", "quality": 90}
-            data = (await el.screenshot(**shot_kw)) if el \
-                else (await page.screenshot(full_page=True, **shot_kw))
-        finally:
-            await browser.close()
+    data = await render_template_to_bytes(
+        _TPL_DIR,
+        _TPL_FILE,
+        ctx,
+        viewport_width=viewport_width,
+        viewport_height=800,
+        scale=scale,
+        image_type="jpeg",
+        quality=90,
+        timeout_ms=timeout_ms,
+        settle_ms=300,
+    )
 
     logger.info("[vote_card] 出图 %d KB", len(data) // 1024)
     return data

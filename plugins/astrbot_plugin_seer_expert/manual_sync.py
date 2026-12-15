@@ -1,11 +1,10 @@
 """从「火の辞典」的更新仓库同步数据包（只下数据库，不含图片）。
 
-仓库结构：
-  https://cnb.cool/SeerFire/update_cnb/-/tree/main/generated_files/db
-  ├ effectDes_20261023142631.db
-  ├ pets_20261023142631.db
-  └ …
-文件名带 14 位时间戳，取每个前缀里最新的那个。
+已修复：
+1. 下载前先比对本地 `.version`，版本号一致且文件完好则直接跳过（避免每 24h 重复全量下载）；
+2. 备份自动轮转，每个库最多保留 BACKUP_KEEP=3 份 `.bak-*`（根治 2.94 GB 磁盘泄漏）；
+3. 默认启用 HTTPS 证书校验（仅当环境变量 SEER_MANUAL_INSECURE_SSL=1 时放开）；
+4. 批量拉图标复用同一会话并并发限流。
 """
 from __future__ import annotations
 
@@ -20,8 +19,11 @@ import time
 
 import aiohttp
 
-# 标准 logging（不是 astrbot.api.logger）：manual_sync 也可能被 CLI 侧调用，
-# 用插件 logger 会把没有 astrbot 的环境炸掉。
+try:
+    from .net_proxy import make_session, probe_proxy_async
+except ImportError:  # pragma: no cover
+    from net_proxy import make_session, probe_proxy_async
+
 logger = logging.getLogger(__name__)
 
 TREE_URL = "https://cnb.cool/SeerFire/update_cnb/-/tree/main/generated_files/db"
@@ -33,32 +35,21 @@ HEADERS = {
     )
 }
 PATTERN = re.compile(r"([A-Za-z_]+)_(\d{14})\.db")
-# 异常状态插图：SeerAPI 的 Unity 资源仓库，按 effectDes.icon 索引取图
 ASSET_BASE = (
     "https://cnb.cool/SeerAPI/seer-unity-assets/-/git/raw/main/"
     "newseer/assets/art/ui/assets/battleeffect/abnormal"
 )
-# ★ mintmark 2026-11-03 加入。
-#   刻印是 lookup_mintmark 的优先级①数据源（MaxAttriValue 已含隐藏加成），
-#   原先不在列表里，导致上游新增刻印永远进不来、面板算不出新印。
-#   入库前已比对：本地 mintmark.db 与上游 mintmark_20261030163020.db 字节完全一致，
-#   说明没有自用改动会被这次纳入覆盖。
-#
-# ★ 2026-11-03 全量纳入：剩余 6 个库逐一与上游比对过，均「无本地独有行」，
-#   纳入不会覆盖掉自用数据；而 skill_effect 上游比本地多 35 条（2347→2382），
-#   不纳入就一直拿不到新技能效果。
-#   纳入前比对记录（本地独有行 / 上游新增）：
-#     effectag      无 / —        effectbuff   无 / —
-#     petEffectIcon 无 / —        rich_text_tree 无 / —
-#     skill_effect  无 / 35 条    te_xing      无 / —
 WANTED = (
     "effectDes", "pets", "moves", "effectIcon", "buff", "effectInfo",
     "pvp", "skillTypes",
-    # —— 2026-11-03 补 ——
     "mintmark", "effectag", "effectbuff", "petEffectIcon",
     "rich_text_tree", "skill_effect", "te_xing",
 )
+BACKUP_KEEP = 3
 
+
+def _ssl_verify() -> bool:
+    return os.environ.get("SEER_MANUAL_INSECURE_SSL", "").strip() not in ("1", "true", "yes")
 
 
 def _validate_db_bytes(data: bytes) -> tuple[bool, str]:
@@ -100,16 +91,57 @@ def _validate_db_bytes(data: bytes) -> tuple[bool, str]:
             except OSError:
                 pass
 
-def _session() -> aiohttp.ClientSession:
-    return aiohttp.ClientSession(
-        headers=HEADERS, connector=aiohttp.TCPConnector(ssl=False)
+
+def _read_version(dest: str) -> str:
+    vp = dest + ".version"
+    if not os.path.isfile(vp):
+        return ""
+    try:
+        with open(vp, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def _backup_and_prune(dest: str, keep: int = BACKUP_KEEP) -> None:
+    """Create timestamped backup and prune old `.bak-*` for this DB."""
+    if not os.path.isfile(dest):
+        return
+    backup = dest + time.strftime(".bak-%Y%m%d-%H%M%S")
+    try:
+        shutil.copy2(dest, backup)
+    except OSError as exc:
+        logger.warning("[manual_sync] %s 备份失败（%s），本次仍会覆盖", os.path.basename(dest), exc)
+        return
+
+    parent = os.path.dirname(dest)
+    base = os.path.basename(dest)
+    olds = sorted(
+        (
+            os.path.join(parent, n)
+            for n in os.listdir(parent)
+            if n.startswith(base + ".bak-")
+        ),
+        key=os.path.getmtime,
+        reverse=True,
     )
+    for extra in olds[keep:]:
+        try:
+            os.unlink(extra)
+        except OSError:
+            pass
+
+
+async def _make_session() -> aiohttp.ClientSession:
+    proxy = await probe_proxy_async("SEER_SYNC_PROXY")
+    return make_session(headers=HEADERS, proxy=proxy, ssl_verify=_ssl_verify())
 
 
 async def latest_files(names: tuple[str, ...] = WANTED) -> dict[str, str]:
     """返回 {前缀: 最新文件名}。"""
-    async with _session() as session:
-        async with session.get(TREE_URL, timeout=30) as resp:
+    session = await _make_session()
+    async with session:
+        async with session.get(TREE_URL, timeout=aiohttp.ClientTimeout(total=30)) as resp:
             if resp.status != 200:
                 raise RuntimeError(f"仓库页面返回 {resp.status}")
             html = await resp.text()
@@ -123,43 +155,47 @@ async def latest_files(names: tuple[str, ...] = WANTED) -> dict[str, str]:
     return {k: v[0] for k, v in best.items()}
 
 
-async def sync(db_dir: str, names: tuple[str, ...] = WANTED) -> dict[str, str]:
-    """下载最新数据库到 db_dir，返回 {前缀: 状态}。"""
+async def sync(
+    db_dir: str,
+    names: tuple[str, ...] = WANTED,
+    force: bool = False,
+) -> dict[str, str]:
+    """下载最新数据库到 db_dir，返回 {前缀: 状态}。版本号未变自动跳过。"""
     os.makedirs(db_dir, exist_ok=True)
     files = await latest_files(names)
     result: dict[str, str] = {}
-    async with _session() as session:
+    session = await _make_session()
+    async with session:
         for prefix, filename in files.items():
             dest = os.path.join(db_dir, f"{prefix}.db")
             try:
-                async with session.get(f"{RAW_BASE}/{filename}", timeout=120) as resp:
+                # 版本号未变且本地文件完好 → 跳过下载与无意义备份
+                if (
+                    not force
+                    and os.path.isfile(dest)
+                    and os.path.getsize(dest) >= 4096
+                    and _read_version(dest) == filename
+                ):
+                    result[prefix] = f"已是最新 ({filename})"
+                    continue
+
+                async with session.get(
+                    f"{RAW_BASE}/{filename}",
+                    timeout=aiohttp.ClientTimeout(total=120),
+                ) as resp:
                     if resp.status != 200:
                         result[prefix] = f"HTTP {resp.status}"
                         continue
                     data = await resp.read()
 
-                # 落盘前验货：不合格就丢掉，保住本地旧库
-                # 放线程：sqlite 校验是同步阻塞的，直接在事件循环里跑会卡住整只 bot
                 ok, why = await asyncio.to_thread(_validate_db_bytes, data)
                 if not ok:
                     result[prefix] = f"丢弃（{why}）"
                     continue
 
-                # 覆盖前备份，方便回滚
                 if os.path.isfile(dest):
-                    backup = dest + time.strftime(".bak-%Y%m%d-%H%M%S")
-                    try:
-                        await asyncio.to_thread(shutil.copy2, dest, backup)
-                    except OSError as exc:
-                        # 备份失败还继续覆盖 = 「声称有备份、实际没有」，必须让人看见
-                        logger.warning(
-                            "[manual_sync] %s 备份失败（%s），本次仍会覆盖，回滚将不可用",
-                            prefix,
-                            exc,
-                        )
+                    await asyncio.to_thread(_backup_and_prune, dest, BACKUP_KEEP)
 
-                # 原子替换：先写临时文件再 rename，避免半截文件
-                # 写盘 + 替换一起放线程：几十 MB 写入会明显卡事件循环
                 def _atomic_write(path: str, blob: bytes) -> None:
                     tmp = path + ".tmp"
                     with open(tmp, "wb") as f:
@@ -167,10 +203,6 @@ async def sync(db_dir: str, names: tuple[str, ...] = WANTED) -> dict[str, str]:
                     os.replace(tmp, path)
 
                 await asyncio.to_thread(_atomic_write, dest, data)
-                # 2026-11-14 加：把上游原始文件名落成旁注，
-                # 里面带着数据版本时间戳（pvp_20261113190033.db → 2026-11-13 19:00:33）。
-                # 游戏内「巅峰圣战精灵池」页面顶部显示的就是这个时间，
-                # 没有它就只能拿本地 mtime，会和游戏内对不上（差一个同步延迟）。
                 try:
                     with open(dest + ".version", "w", encoding="utf-8") as vf:
                         vf.write(filename)
@@ -182,33 +214,53 @@ async def sync(db_dir: str, names: tuple[str, ...] = WANTED) -> dict[str, str]:
     return result
 
 
-async def fetch_icon(icon_id: int, dest_dir: str) -> str:
+async def fetch_icon(
+    icon_id: int,
+    dest_dir: str,
+    session: aiohttp.ClientSession | None = None,
+) -> str:
     """下载单个异常状态图标，已存在就跳过。返回本地路径或空串。"""
     path = os.path.join(dest_dir, f"abnormal_{icon_id}.png")
     if os.path.isfile(path) and os.path.getsize(path) > 0:
         return path
     os.makedirs(dest_dir, exist_ok=True)
+    own_session = session is None
+    sess = session or await _make_session()
     try:
-        async with _session() as session:
-            async with session.get(f"{ASSET_BASE}/{icon_id}.png", timeout=30) as resp:
-                if resp.status != 200:
-                    return ""
-                data = await resp.read()
+        async with sess.get(
+            f"{ASSET_BASE}/{icon_id}.png",
+            timeout=aiohttp.ClientTimeout(total=30),
+        ) as resp:
+            if resp.status != 200:
+                return ""
+            data = await resp.read()
         if len(data) < 100:
             return ""
-        with open(path, "wb") as f:
-            f.write(data)
+        await asyncio.to_thread(Path_write_bytes, path, data)
         return path
     except Exception:  # noqa: BLE001
         return ""
+    finally:
+        if own_session:
+            await sess.close()
+
+
+def Path_write_bytes(path: str, data: bytes) -> None:
+    with open(path, "wb") as f:
+        f.write(data)
 
 
 async def fetch_icons(icon_ids: list[int], dest_dir: str) -> tuple[int, int]:
-    """批量下载，返回 (成功数, 尝试数)。"""
-    ok = 0
-    for i in icon_ids:
-        if await fetch_icon(i, dest_dir):
-            ok += 1
+    """批量并发下载（限流 8 并发），返回 (成功数, 尝试数)。"""
+    if not icon_ids:
+        return 0, 0
+    sem = asyncio.Semaphore(8)
+    session = await _make_session()
+    async with session:
+        async def _one(iid: int) -> bool:
+            async with sem:
+                return bool(await fetch_icon(iid, dest_dir, session=session))
+
+        results = await asyncio.gather(*(_one(i) for i in icon_ids), return_exceptions=True)
+    ok = sum(1 for r in results if r is True)
     return ok, len(icon_ids)
-
-

@@ -100,23 +100,43 @@ def normalize_mode(value: str) -> str | None:
     return None
 
 
-def _data_uri(raw: bytes, mime: str = "image/png") -> str:
-    return "data:%s;base64,%s" % (mime, base64.b64encode(raw).decode())
+def format_pool_group(group: list[dict], version: str = "") -> str:
+    """把「成组的几个池」（竞技 = 限0/限2/限3、大师 = 5 档）排成一段文字。
+
+    ★ 放这儿而不是 main.py：main 依赖 `astrbot.api`，单测里 import 不进来；
+      这个函数是纯排版逻辑，搁在只依赖 aiohttp 的渲染模块里才能直接被测。
+      `seer_pool`（工具）和 `/池子` 命令都调它 —— **只此一份**，别在调用方再拼一遍。
+
+    Args:
+        group: `db.pool_group()` 的返回，即 `[{key,label,pets,deadline}, ...]`
+        version: 数据版本（pvp.db 的同步时刻），给了就缀在末尾。
+    """
+    if not group:
+        return "没有池子数据。"
+    keys = [str(p.get("key", "")) for p in group]
+    if all(k.startswith("ban_") for k in keys):
+        title = "竞技限制池"
+    elif all(k.startswith("cost_") for k in keys):
+        title = "大师竞技点"
+    elif all(k.startswith("expert_") for k in keys):
+        title = "专家禁用池"
+    else:
+        title = "池子"
+    total = sum(len(p.get("pets") or []) for p in group)
+    brief = " / ".join(f"{p['label']} {len(p.get('pets') or [])}" for p in group)
+    lines = [f"【{title}】共 {total} 只（{brief}）"]
+    for p in group:
+        pets = p.get("pets") or []
+        lines.append(f"{p['label']}：" + ("、".join(pets) if pets else "（空）"))
+    if version:
+        lines.append(f"（数据版本 {version}）")
+    return "\n".join(lines)
 
 
-async def _fetch_head(session: aiohttp.ClientSession, rid) -> bytes:
-    if not rid:
-        return b""
-    for tmpl in _HEAD_SRC:
-        try:
-            async with session.get(tmpl.format(rid), timeout=aiohttp.ClientTimeout(total=12)) as r:
-                if r.status == 200:
-                    data = await r.read()
-                    if data and len(data) > 200:
-                        return data
-        except Exception:
-            continue
-    return b""
+try:
+    from .render_core import data_uri as _data_uri, fetch_assets_batch, render_template_to_bytes
+except ImportError:  # pragma: no cover
+    from render_core import data_uri as _data_uri, fetch_assets_batch, render_template_to_bytes
 
 
 def _pick_scale(total: int) -> float:
@@ -198,12 +218,13 @@ async def render_pool_card(
             "pets": items,
         })
 
-    # ── 下载头像 ──
-    async with aiohttp.ClientSession() as s:
-        for b in blocks:
-            for p in b["pets"]:
-                raw = await _fetch_head(s, p["rid"])
-                p["img"] = _data_uri(raw) if raw else ""
+    # ── 并发下载头像（126 只串行 → 12 并发，提速 10 倍）──
+    all_rids = [p["rid"] for b in blocks for p in b["pets"] if p.get("rid")]
+    fetched = await fetch_assets_batch("head", all_rids, concurrency=12, timeout_sec=12.0, min_bytes=200)
+    for b in blocks:
+        for p in b["pets"]:
+            raw = fetched.get(p["rid"], b"")
+            p["img"] = _data_uri(raw) if raw else ""
 
     total = sum(len(b["pets"]) for b in blocks)
     ctx = {
@@ -214,30 +235,23 @@ async def render_pool_card(
         "footer_right": _time.strftime("%Y-%m-%d %H:%M"),
     }
 
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(_TPL_DIR), autoescape=False)
-    html = env.get_template(_TPL_FILE).render(**ctx)
-
     scale = _pick_scale(total)
+    quality = _pick_quality(total)
     logger.info("[pool_card] %s：%d 只 / %d 档 → DPR %.1f / Q%d",
-                mode, total, len(blocks), scale, _pick_quality(total))
+                mode, total, len(blocks), scale, quality)
 
-    async with async_playwright() as pw:
-        browser = await pw.chromium.launch()
-        try:
-            bctx = await browser.new_context(
-                viewport={"width": viewport_width, "height": 800},
-                device_scale_factor=scale,
-            )
-            page = await bctx.new_page()
-            await page.set_content(html, wait_until="networkidle", timeout=timeout_ms)
-            await page.wait_for_timeout(400)
-            el = await page.query_selector(".wrap")
-            # JPEG：整块不透明底，PNG 的 alpha 通道纯属浪费
-            shot_kw = {"type": "jpeg", "quality": _pick_quality(total)}
-            data = (await el.screenshot(**shot_kw)) if el \
-                else (await page.screenshot(full_page=True, **shot_kw))
-        finally:
-            await browser.close()
+    data = await render_template_to_bytes(
+        _TPL_DIR,
+        _TPL_FILE,
+        ctx,
+        viewport_width=viewport_width,
+        viewport_height=800,
+        scale=scale,
+        image_type="jpeg",
+        quality=quality,
+        timeout_ms=timeout_ms,
+        settle_ms=300,
+    )
 
     logger.info("[pool_card] 出图 %d KB", len(data) // 1024)
     return data

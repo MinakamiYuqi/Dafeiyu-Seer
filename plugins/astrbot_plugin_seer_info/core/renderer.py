@@ -1,8 +1,11 @@
 import asyncio
+import os
+import sys
 import time
+import types
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 import jinja2
 from astrbot.api import logger
@@ -149,14 +152,14 @@ class TemplateCache:
 
     @classmethod
     def get_content(cls, relative_path: str) -> str:
-        relative_path = relative_path.replace("/", "\\")
-        cached = cls._file_cache.get(relative_path)
+        norm_rel = relative_path.replace("\\", "/")
+        cached = cls._file_cache.get(norm_rel)
         if cached is not None:
-            cls._file_cache.move_to_end(relative_path)
+            cls._file_cache.move_to_end(norm_rel)
             return cached
-        full_path = _TEMPLATES_DIR / relative_path
+        full_path = _TEMPLATES_DIR.joinpath(*norm_rel.split("/"))
         content = full_path.read_text(encoding="utf-8")
-        cls._file_cache[relative_path] = content
+        cls._file_cache[norm_rel] = content
         if len(cls._file_cache) > cls._MAX_FILE_CACHE:
             cls._file_cache.popitem(last=False)
         return content
@@ -174,8 +177,189 @@ class TemplateCache:
         return template
 
 
+_SHARED_HOST_MODULE = "_seer_shared_browser_host"
+_DEFAULT_LAUNCH_ARGS: tuple[str, ...] = (
+    "--disable-dev-shm-usage",
+    "--no-sandbox",
+    "--ignore-gpu-blocklist",
+    "--enable-gpu-rasterization",
+    "--enable-zero-copy",
+    "--disable-features=PaintHolding",
+    "--disable-ipc-flooding-protection",
+)
+
+
+def _default_idle_timeout() -> float:
+    raw = os.environ.get("SEER_BROWSER_IDLE_SEC", "").strip()
+    if raw:
+        try:
+            return max(0.0, float(raw))
+        except ValueError:
+            pass
+    return 600.0
+
+
+class _SharedChromiumHost:
+    """进程级共享 Chromium 宿主（与 seer_expert 协议对齐，零跨插件导入耦合）。"""
+
+    API_VERSION = 1
+
+    def __init__(self, idle_timeout_sec: float | None = None) -> None:
+        self._lock: asyncio.Lock | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._pw: Any = None
+        self._browser: Any = None
+        self._owners: set[str] = set()
+        self._idle_timeout_sec: float = (
+            _default_idle_timeout() if idle_timeout_sec is None else max(0.0, float(idle_timeout_sec))
+        )
+        self._idle_handle: asyncio.TimerHandle | None = None
+        self._last_used: float = 0.0
+        self._launch_count: int = 0
+        self._idle_closes: int = 0
+
+    def _get_lock(self) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        if self._loop is not loop:
+            self._cancel_idle_timer()
+            self._loop = loop
+            self._lock = asyncio.Lock()
+            self._pw = None
+            self._browser = None
+        assert self._lock is not None
+        return self._lock
+
+    def _cancel_idle_timer(self) -> None:
+        if self._idle_handle is not None:
+            try:
+                self._idle_handle.cancel()
+            except Exception:
+                pass
+            self._idle_handle = None
+
+    def _schedule_idle_timer(self) -> None:
+        self._cancel_idle_timer()
+        if self._idle_timeout_sec <= 0 or self._loop is None:
+            return
+        try:
+            if self._loop.is_closed():
+                return
+            self._idle_handle = self._loop.call_later(
+                self._idle_timeout_sec,
+                lambda: asyncio.ensure_future(self._close_if_idle()),
+            )
+        except Exception:
+            self._idle_handle = None
+
+    async def _close_if_idle(self) -> None:
+        try:
+            async with self._get_lock():
+                if self._browser is None:
+                    return
+                if self._idle_timeout_sec > 0 and (time.monotonic() - self._last_used) >= self._idle_timeout_sec * 0.95:
+                    await self._close_unlocked()
+                    self._idle_closes += 1
+                    logger.info(f"共享 Playwright 浏览器闲置超过 {self._idle_timeout_sec:.0f}s，已自动关闭释放内存")
+        except RuntimeError:
+            pass
+        except Exception as exc:
+            logger.debug(f"[renderer] 闲置回收跳过：{exc}")
+
+    async def acquire(self, owner: str = "seer_info", launch_args: Iterable[str] | None = None) -> Any:
+        async with self._get_lock():
+            if owner:
+                self._owners.add(owner)
+            self._last_used = time.monotonic()
+            self._cancel_idle_timer()
+            if self._browser is not None:
+                try:
+                    if self._browser.is_connected():
+                        return self._browser
+                except Exception:
+                    pass
+                await self._close_unlocked()
+            args = list(launch_args) if launch_args is not None else list(_DEFAULT_LAUNCH_ARGS)
+            self._pw = await async_playwright().start()
+            self._browser = await self._pw.chromium.launch(headless=True, args=args)
+            self._launch_count += 1
+            self._last_used = time.monotonic()
+            logger.info(f"共享 Playwright 浏览器已启动（owner={owner}）")
+            return self._browser
+
+    def touch(self, owner: str | None = None) -> None:
+        if owner:
+            self._owners.add(owner)
+        self._last_used = time.monotonic()
+        self._schedule_idle_timer()
+
+    async def _close_unlocked(self) -> None:
+        self._cancel_idle_timer()
+        if self._browser is not None:
+            try:
+                if self._browser.is_connected():
+                    await self._browser.close()
+            except Exception as exc:
+                logger.debug(f"[renderer] browser 关闭失败：{exc}")
+            self._browser = None
+            logger.info("共享 Playwright 浏览器已关闭")
+        if self._pw is not None:
+            try:
+                await self._pw.stop()
+            except Exception as exc:
+                logger.debug(f"[renderer] playwright.stop 失败：{exc}")
+            self._pw = None
+
+    async def release(self, owner: str = "seer_info", *, force: bool = False) -> bool:
+        try:
+            async with self._get_lock():
+                if owner:
+                    self._owners.discard(owner)
+                if force or not self._owners:
+                    await self._close_unlocked()
+                    return True
+                return False
+        except RuntimeError:
+            if owner:
+                self._owners.discard(owner)
+            if force or not self._owners:
+                self._browser = None
+                self._pw = None
+                return True
+            return False
+
+    def stats(self) -> dict[str, Any]:
+        connected = False
+        if self._browser is not None:
+            try:
+                connected = bool(self._browser.is_connected())
+            except Exception:
+                connected = False
+        return {
+            "connected": connected,
+            "owners": sorted(self._owners),
+            "launch_count": self._launch_count,
+            "idle_closes": self._idle_closes,
+            "idle_timeout_sec": self._idle_timeout_sec,
+        }
+
+
+def get_shared_browser_host() -> _SharedChromiumHost:
+    """获取或注册进程级共享 Chromium 宿主。"""
+    mod = sys.modules.get(_SHARED_HOST_MODULE)
+    if mod is not None and getattr(mod, "HOST_API_VERSION", 0) >= 1 and getattr(mod, "host", None) is not None:
+        return mod.host
+    host = _SharedChromiumHost()
+    holder = types.ModuleType(_SHARED_HOST_MODULE)
+    holder.HOST_API_VERSION = _SharedChromiumHost.API_VERSION
+    holder.host = host
+    sys.modules[_SHARED_HOST_MODULE] = holder
+    return host
+
+
 class LocalRenderer:
-    def __init__(self, page_pool_size: int = 4):
+    OWNER = "seer_info"
+
+    def __init__(self, page_pool_size: int = 1):
         self._playwright = None
         self._browser: Browser | None = None
         self._context: BrowserContext | None = None
@@ -188,22 +372,17 @@ class LocalRenderer:
         )
 
     async def _get_browser(self) -> Browser:
-        if self._browser is None or not self._browser.is_connected():
-            self._playwright = await async_playwright().start()
-            self._browser = await self._playwright.chromium.launch(
-                headless=True,
-                args=[
-                    "--disable-dev-shm-usage",
-                    "--no-sandbox",
-                    "--ignore-gpu-blocklist",
-                    "--enable-gpu-rasterization",
-                    "--enable-zero-copy",
-                    "--disable-features=PaintHolding",
-                    "--disable-ipc-flooding-protection",
-                ],
-            )
-            logger.info("Playwright 浏览器已启动")
-        return self._browser
+        browser = await get_shared_browser_host().acquire(self.OWNER, launch_args=_DEFAULT_LAUNCH_ARGS)
+        if self._browser is not browser:
+            # 共享浏览器发生重连/重建时，丢弃旧 context 和 page_pool
+            self._context = None
+            while not self._page_pool.empty():
+                try:
+                    self._page_pool.get_nowait()
+                except asyncio.QueueEmpty:
+                    break
+            self._browser = browser
+        return browser
 
     async def _get_context(self) -> BrowserContext:
         browser = await self._get_browser()
@@ -286,6 +465,7 @@ class LocalRenderer:
         finally:
             if not page.is_closed():
                 await self._return_page(page)
+            get_shared_browser_host().touch(self.OWNER)
 
     async def _screenshot(
         self,
@@ -337,20 +517,12 @@ class LocalRenderer:
             except Exception as exc:  # noqa: BLE001
                 logger.debug("[renderer] context 关闭失败：%s", exc)
             self._context = None
-        if self._browser:
-            try:
-                if self._browser.is_connected():
-                    await self._browser.close()
-            except Exception as exc:  # noqa: BLE001
-                logger.debug("[renderer] browser 关闭失败：%s", exc)
-            self._browser = None
-            logger.info("Playwright 浏览器已关闭")
-        if self._playwright:
-            try:
-                await self._playwright.stop()
-            except Exception as exc:  # noqa: BLE001
-                logger.debug("[renderer] playwright.stop 失败：%s", exc)
-            self._playwright = None
+        self._browser = None
+        self._playwright = None
+        try:
+            await get_shared_browser_host().release(self.OWNER)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("[renderer] 共享浏览器释放失败：%s", exc)
 
     async def prewarm(self):
         context = await self._get_context()
@@ -361,18 +533,29 @@ class LocalRenderer:
             except asyncio.QueueFull:
                 await page.close()
                 break
+        get_shared_browser_host().touch(self.OWNER)
         logger.info("Playwright 浏览器已预热")
 
 
 _renderer: LocalRenderer | None = None
-_renderer_lock = asyncio.Lock()
+_renderer_lock: asyncio.Lock | None = None
+_renderer_lock_loop: asyncio.AbstractEventLoop | None = None
+
+
+def _get_renderer_lock() -> asyncio.Lock:
+    global _renderer_lock, _renderer_lock_loop
+    loop = asyncio.get_running_loop()
+    if _renderer_lock is None or _renderer_lock_loop is not loop:
+        _renderer_lock = asyncio.Lock()
+        _renderer_lock_loop = loop
+    return _renderer_lock
 
 
 async def get_renderer() -> LocalRenderer:
     global _renderer
     if _renderer is not None:
         return _renderer
-    async with _renderer_lock:
+    async with _get_renderer_lock():
         if _renderer is not None:
             return _renderer
         _renderer = LocalRenderer()

@@ -36,11 +36,15 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
-import socket
 import sqlite3
 import tempfile
 from pathlib import Path
 from typing import Any
+
+try:
+    from .net_proxy import probe_proxy_async as _probe_proxy_async
+except ImportError:
+    from net_proxy import probe_proxy_async as _probe_proxy_async
 
 logger = logging.getLogger("astrbot_plugin_seer_expert.share_sync")
 
@@ -66,19 +70,9 @@ def share_db_path(data_dir: str) -> Path:
 
 # ---------------------------------------------------------------- 网络侧
 
-def _probe_proxy() -> str | None:
-    """探测本机代理。aiohttp **不读系统代理**（同 data_sync 的坑，2026-11-24）。"""
-    for port in (7890, 7891, 10809):
-        s = socket.socket()
-        s.settimeout(0.2)
-        try:
-            s.connect(("127.0.0.1", port))
-            return f"http://127.0.0.1:{port}"
-        except OSError:
-            continue
-        finally:
-            s.close()
-    return None
+async def _probe_proxy() -> str | None:
+    """非阻塞探测本机代理（统一复用 net_proxy）。"""
+    return await _probe_proxy_async()
 
 
 def _looks_like_sqlite(path: str | Path) -> bool:
@@ -131,7 +125,7 @@ async def sync_share(
     dest = share_db_path(data_dir)
     dest.parent.mkdir(parents=True, exist_ok=True)
     headers = {"User-Agent": "astrbot-plugin-seer-expert"}
-    proxy = _probe_proxy()
+    proxy = await _probe_proxy()
     if proxy:
         logger.info("[share_sync] 走本地代理 %s", proxy)
 

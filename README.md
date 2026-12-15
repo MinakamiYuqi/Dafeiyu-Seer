@@ -16,15 +16,14 @@
 
 ---
 
-> **🆕 最新：v1.1.4（2026-12-03）** · [下载 Release](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/tag/v1.1.4)
+> **🆕 最新：v1.2.0（2026-12-15）** · [下载 Release](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/tag/v1.2.0)
 >
-> - 新增 `seer_pet_users`（谁在玩）：查某只精灵**哪些号在带、各多少场**，给一套参考阵容并出图
-> - 阵容统计出图：每套阵容一张卡（4×3 网格、胜率大字分级、同套装内换进来的标「换」）
-> - 精灵榜加「人数」列；套装分区加强（明显蓝底 + 套装间留白）
-> - 口径统一成「**人次场**」——`各精灵场次之和 ≈ 对局数 × 12`，原来写「总场」容易被当成对局数
-> - 修：「谁在玩」在**归因不到的局**上会误答「没人带」（现在会说明「被带过、但算不出胜负」）
+> - **双插件底层融合与模块化重构**：共享进程级单实例 Chromium（带引用计数 + 600 秒闲置自动回收内存）；彻底消除 `/异常`、`/别名` 跨插件命令撞车（新增外号改为 `/记外号`，异常总表改为 `/异常分类`，且外号查询自动合并群聊自记别名）；`db.py` 拆分为 `kb_core/` 领域模块、`main.py` 重逻辑抽离至 `services/` 与 `core/`
+> - **离线预编译索引 + FTS5 + 自动增量语义检索**：`kb_core/build_index.py` 半秒内物化全库 27,495 个技能标签、魂印派生与统一别名表，配招与魂印识别走 O(1) 查表；`kb.sqlite` 新增 CJK 二元分词 FTS5、数据化热编辑 `trigger_rules` 与跨重启配置图缓存 `session_kv`
+> - **对话体验与 Token 成本双优化**：56 个 `@llm_tool` docstring 静态瘦身 **-59.8%**（保持全量工具列表与前缀缓存 100% 稳定）；新增 5 分钟赛尔话题粘性状态机（短追问不失忆）、意图微卡按需注入与不破缓存的联网搜索硬拦截
+> - **战绩与实时功能升级**：战绩卡新增每日星数**战力曲线**、平局统一按 **0.25 胜**计、「竞技」池口径统一、服务小号自查在线死锁修复、可选本地协议网关 `scripts/seer_gateway.py` + `gateway_client.py`
 >
-> 完整更新记录在文末 「更新记录」 一节（在页面里搜 `### 2026-12-03` 可直接到）。
+> 完整更新记录在文末 「更新记录」 一节（在页面里搜 `### 2026-12-15` 可直接到）。
 
 ## ⚠️ 怎么装（先看这里，30 秒）
 
@@ -95,13 +94,13 @@ export SEER_PASSWORD=你的密码
 
 | 文件 | 作用 | 大小 |
 |---|---|---|
-| [astrbot_plugin_seer_expert.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_plugin_seer_expert.zip) | **查询主力**：精灵 / 技能 / 魂印 / 套装 / 刻印 / 伤害计算 / 先手判定 / 巅峰池 / 巅峰投票 | 0.8 MB |
-| [astrbot_plugin_seer_info.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_plugin_seer_info.zip) | **数据层 + 群友互动**：奶龙图库、配置图上传、立绘查询 | 0.8 MB |
+| [astrbot_plugin_seer_expert.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_plugin_seer_expert.zip) | **查询主力**（47 个 LLM 工具 + 内置脱敏种子知识库）：精灵 / 技能 / 魂印 / 套装 / 刻印 / 伤害计算 / 先手判定 / 巅峰池 / 巅峰投票 / 兑换代换 | 4.1 MB |
+| [astrbot_plugin_seer_info.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_plugin_seer_info.zip) | **数据层 + 群友互动**（9 个 LLM 工具）：图鉴卡、奶龙图库、群友配置图投稿库、素材图标与立绘查询 | 0.3 MB |
 
 （也可以去 [Releases](../../releases) 页看更新说明再下）
 
-> **包内自带知识库**：`astrbot_plugin_seer_expert.zip` 里有一个 `kb_seed.sqlite`
-> （1495 条玩家结论 / 322 条文档规则 / 168 篇专栏 / 367 条俗称 / 必先等级表）。
+> **包内自带知识库**：`astrbot_plugin_seer_expert.zip` 里有一个脱敏 `kb_seed.sqlite`
+> （1519 条玩家结论 / 322 条文档规则 / 168 篇专栏 / 372 条俗称 / 必先等级表 / 27,495 条预编译技能标签）。
 > 首次启动时它会自动复制到 `plugin_data/astrbot_plugin_seer_expert/kb.sqlite`；
 > **如果那里已经有 kb.sqlite 就跳过，不会覆盖你自己积累的内容**。
 
@@ -460,8 +459,9 @@ raw    = (得分率 − 50) × weight
 
 | 路径 | 作用 |
 |---|---|
-| `plugins/astrbot_plugin_seer_expert` | **查询主力**。32 个工具，覆盖精灵 / 技能 / 魂印 / 套装 / 刻印 / 伤害计算 / 先手判定，自带三个数据源的更新逻辑 |
-| `plugins/astrbot_plugin_seer_info` | 数据层 + 群友互动（奶龙图库、配置图上传）。改造自 `MengNianxiaoyao` 的 GPL v3 项目，详见其 `NOTICE.md` |
+| `plugins/astrbot_plugin_seer_expert` | **查询主力**。47 个 LLM 工具 + 26 条命令，覆盖精灵 / 技能 / 魂印 / 套装 / 刻印 / 伤害计算 / 先手判定 / 巅峰池 / 投票 / 兑换代换，自带三个数据源的安全原子同步与离线预编译索引 |
+| `plugins/astrbot_plugin_seer_info` | **数据层 + 群友互动**（9 个 LLM 工具 + 19 条命令，含图鉴卡、奶龙图库、配置图投稿库、立绘与素材查询）。改造自 `MengNianxiaoyao` 的 GPL v3 项目，详见其 `NOTICE.md` |
+| `scripts/seer_gateway.py` | **可选本机游戏协议网关**（仅监听 `127.0.0.1:18461`）：集中托管服务小号串行排队、短期缓存与口径接口；插件留空 `gateway_url` 时默认直连，按需启用 |
 | `seer-cli/seer.py` | **独立命令行查询器**，人和 agent 都能用，不依赖 AstrBot |
 | `plugins/astrbot_plugin_seer_expert/_xm/login_tail.txt` | 无头登录必需的协议尾巴，仓库自带；详见[文末说明](#关于-_xmlogin_tailtxt) |
 
@@ -896,6 +896,35 @@ https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_pl
 ## 更新记录
 
 > 每次改动往这里加一条，**最新的放最上面**。格式随意，写清楚「改了什么 + 为什么」就行。
+
+### 2026-12-15 · v1.2.0
+
+**一次覆盖底层架构、内存占用、Token 成本、查询速度与口径准确性的大版本升级。**
+
+**底层架构与双插件融合**
+
+| 项 | 说明 |
+|---|---|
+| 进程级共享 Chromium 宿主 | 两个插件现在共享同一个 Playwright Chromium 实例（引用计数防重载误杀 + **600 秒闲置自动关闭释放内存**），告别双倍浏览器常驻内存；全部 7 个渲染器统一走 `render_core.py`（`Semaphore(12)` 并发拉图 + `autoescape=True`） |
+| 彻底消除跨插件命令撞车 | `seer_expert` 原 `/异常` 改为 `/异常分类`（别名 `/异常总表` `/异常列表`），原 `/别名` 改为 `/记外号`（别名 `/加外号` `/加别名` `/登记别名`），与 `seer_info` 的 `异常` / `外号` / `别名` 查询零冲突；`seer_info` 查外号时自动只读合并 `kb.sqlite.pet_alias` |
+| 深度模块化重构 | `seer_expert` 原 9,500 行 `db.py` 拆为 `kb_core/` 8 个领域模块（仍保持 0 AstrBot 依赖，CLI 直接复用）；`main.py` 核心逻辑抽离至 `prompts/` 与 `services/` 6 个可单测服务模块；`seer_info` 抽离 `core/query_tools.py` 与 `core/asset_tools.py` 并支持本地库 60 秒 `mtime` 热重载 |
+| 可选本地协议网关 | 新增 `scripts/seer_gateway.py`（`127.0.0.1:18461`，串行锁 / 限流 / TTL 缓存 / 唯一口径 `/v1/caliber`）与插件薄客户端 `gateway_client.py`；默认留空 `gateway_url` 保持直连，网关离线自动平滑回落 |
+
+**查询速度、召回与 Token 成本优化**
+
+| 项 | 说明 |
+|---|---|
+| 离线预编译索引引擎 | 新增 `kb_core/build_index.py`，约 0.4 秒物化全库 27,495 个技能标签（`idx_skill_tags`）、魂印派生（`idx_soulmod`，支持 `manual_override=1` 人工覆写）与统一别名视图（`idx_unified_alias`），`seer_moveset` 与 `detect_soulmod` 走 O(1) 查表，数据同步更新后自动重建 |
+| 56 个工具 docstring 瘦身 -59.8% | 在保持 `tool_schema_mode="full"` 与 56 个工具名/顺序**一字节不变**（100% 保住 Prompt 前缀缓存）的前提下，静态压缩冗长重复说明（26.3k → 10.6k 字符），并新增防回膨守卫测试 |
+| 话题粘性与不破缓存硬门控 | 新增 5 分钟会话话题粘性状态机（短追问如「那对面1100血呢？」自动继承赛尔上下文与精灵，闲聊退出词优雅退场）、4 张按需意图微卡、算例剥离与跨轮去重；赛尔话题的联网搜索改为浅拷贝替换 `handler` 拦截（不删 schema） |
+| 知识库与同步安全升级 | `kb.sqlite` 新增 CJK 二元分词 FTS5、数据化热编辑 `trigger_rules`（修复数字 `"48"` 误触）、跨重启配置图缓存 `session_kv` 及可选本地 `bge-m3` 后台自动增量语义缓存；`data_sync` / `manual_sync` 改临时文件先验货再原子替换并自动清理过期 `.bak-*`（每库仅留 3 份） |
+
+**战绩、投票与实战体验修复**
+
+| 项 | 说明 |
+|---|---|
+| 战绩卡与口径升级 | 个人战绩卡新增每日星数**战力曲线**；平局权重统一调整为 **0.25 胜**（`arena_caliber.py` 唯一真源）；「竞技」池统一走 `POOL_GROUPS` 真源（`/池子 限制` 只给限 2，`/池子 竞技` 给限 0/2/3 三档）；投票回执补齐官方时间窗口 |
+| 关键 Bug 修复 | 补回丢失的 `cmd_unbind`（修 `/兑换记录` 误触发解绑）；修复目标面板学习力反推漏 `await`；修复 `seer_equip_compare` 查未知装备名时的排序 `TypeError`；修复服务小号自己查自己永远报在线的兑换死锁；`seer_dev_*` / `seer_read_code` 补齐管理员鉴权；泛化调用 `seer_config_card` 时若图库已有群友投稿自动附带提示 |
 
 ### 2026-12-03 · v1.1.4
 

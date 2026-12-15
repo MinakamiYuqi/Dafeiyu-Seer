@@ -14,7 +14,7 @@ arena.db           原始库：只用来查「某个米米号近 N 天的日战�
   ③ Playwright 截图成 PNG
 
 **口径提醒（对外必须说清）**：数字是「携带口径」——一场赢，当时携带的精灵各记 1 场 1 胜，
-所以各精灵的场次**不能相加**；平局按 0.5 胜计。
+所以各精灵的场次**不能相加**；平局按 1/4 胜计（权重见 `arena_caliber.DRAW_WEIGHT`）。
 """
 from __future__ import annotations
 
@@ -26,8 +26,18 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+try:                                  # 正常运行时是包的一部分
+    from .arena_curve import build_curve
+except ImportError:                   # tests/ 会把插件目录塞进 sys.path，当顶层模块导入
+    from arena_curve import build_curve
+
 _TPL_DIR = os.path.join(os.path.dirname(__file__), "templates", "arena_card")
 _TPL_FILE = "template.html.j2"
+
+try:                                  # 正常运行时是包的一部分
+    from .arena_caliber import eff_rate
+except ImportError:                   # tests/ 会把插件目录塞进 sys.path，当顶层模块导入
+    from arena_caliber import eff_rate
 
 
 def board_path(data_dir: str) -> Path:
@@ -218,15 +228,28 @@ def prune_pngs(data_dir: str, pattern: str = "arena_player_*.png",
     return removed
 
 
+def prune_all_arena_pngs(data_dir: str, keep_days: int = 7, keep_max: int = 80) -> int:
+    """清理全部会随查询无限增长的 arena 临时图（player / lineup / petusers）。"""
+    total = 0
+    for pat in ("arena_player_*.png", "arena_lineup_*.png", "arena_petusers_*.png"):
+        total += prune_pngs(data_dir, pattern=pat, keep_days=keep_days, keep_max=keep_max)
+    return total
+
+
 def player_rows(data_dir: str, uid: int, days: int = 7) -> list[dict]:
-    """某个米米号近 N 天的日战绩。只读 daily 表，不做任何推算。"""
+    """某个米米号近 N 天的日战绩。只读 daily 表，不做任何推算。
+
+    `score` 是当天 22:00 收盘的榜单原始分（段位码×100000 + 星数）；早期的
+    老行这两列还没加上，会是 None —— 卡片照常显示，只是那天不上曲线
+    （`arena_curve.build_curve` 会跳过，并在返回值里报 skipped）。
+    """
     p = db_path(data_dir)
     if not p.is_file():
         return []
     con = sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True)
     try:
         rows = con.execute(
-            "select date, fight_end - fight_start, win_end - win_start"
+            "select date, fight_end - fight_start, win_end - win_start, score_end"
             " from daily where uid = ? order by date desc limit ?",
             (int(uid), int(days))).fetchall()
         draws = dict(con.execute(
@@ -235,35 +258,32 @@ def player_rows(data_dir: str, uid: int, days: int = 7) -> list[dict]:
     finally:
         con.close()
     out = []
-    for date, f, w in rows:
+    for date, f, w, se in rows:
         f = int(f or 0)
         w = int(w or 0)
         d = int(draws.get(date, 0))
         out.append({"date": date, "matches": f, "wins": w, "draws": d,
-                    "rate": round((w + 0.5 * d) / f * 100, 1) if f else None})
+                    "score": int(se) if se is not None else None,
+                    "rate": eff_rate(w, d, f)})
     return out
 
 
 async def _render(ctx: dict, width: int = 980, timeout_ms: int = 25000) -> bytes:
-    """模板 → HTML → Playwright 截图（与 render_card 同一套做法）。"""
-    import jinja2
-    from playwright.async_api import async_playwright
-
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(_TPL_DIR), autoescape=True)
-    html = env.get_template(_TPL_FILE).render(**ctx)
-    async with async_playwright() as p:
-        browser = await p.chromium.launch()
-        try:
-            bctx = await browser.new_context(
-                viewport={"width": width, "height": 800}, device_scale_factor=2)
-            page = await bctx.new_page()
-            await page.set_content(html, wait_until="networkidle", timeout=timeout_ms)
-            await page.wait_for_timeout(300)
-            el = await page.query_selector(".wrap")
-            data = await el.screenshot() if el else await page.screenshot(full_page=True)
-        finally:
-            await browser.close()
-    return data
+    """模板 → HTML(autoescape) → 共享 Playwright 截图。"""
+    try:
+        from .render_core import render_template_to_bytes
+    except ImportError:  # pragma: no cover
+        from render_core import render_template_to_bytes
+    return await render_template_to_bytes(
+        _TPL_DIR,
+        _TPL_FILE,
+        ctx,
+        viewport_width=width,
+        viewport_height=800,
+        scale=2.0,
+        timeout_ms=timeout_ms,
+        settle_ms=250,
+    )
 
 
 async def render_board(board: dict, kind: str = "pets", top: int = 20,
@@ -305,6 +325,10 @@ async def render_board(board: dict, kind: str = "pets", top: int = 20,
                   "suits": "套装战绩汇总",
                   "dist": "套装实战分布"}.get(kind, "巅峰看板"),
         "generated_at": board.get("generated_at", "-"),
+        # ★ 2026-12-12：池子 epoch。榜单只算「本池」的数据，图上必须写清从哪天起，
+        #   否则看的人会以为是全历史 —— 换池后旧池的限2 精灵在新池可能直接被禁。
+        #   文字层（seer_arena_board）早就加了这句，图这边一直没传（交接记的「图页脚还没 epoch」）。
+        "epoch": board.get("epoch") or {},
         "coverage": board.get("coverage") or {},
         "suits": board.get("suits") or [],
         "dist": board.get("suit_dist") or [],
@@ -387,13 +411,12 @@ def player_loadouts(data_dir: str, uid: int, days: int = 7,
         g["draws"] = max(g["draws"], d)
         g["pets"].append({"id": mid, "name": names.get(mid, f"ID {mid}"),
                           "matches": m, "wins": w,
-                          "rate": round((w + 0.5 * d) / m * 100, 1) if m else None})
+                          "rate": eff_rate(w, d, m)})
     out = []
     for g in by_suit.values():
         g["pets"].sort(key=lambda x: (-(x["matches"] or 0), -(x["rate"] or 0)))
         g["pets"] = g["pets"][:max_pets]
-        g["rate"] = (round((g["wins"] + 0.5 * g["draws"]) / g["matches"] * 100, 1)
-                     if g["matches"] else None)
+        g["rate"] = eff_rate(g["wins"], g["draws"], g["matches"])
         out.append(g)
     out.sort(key=lambda g: -(g["matches"] or 0))
     return out
@@ -477,8 +500,7 @@ def lineup_stats(data_dir: str, uid: int, days: int = 30,
     names = _pet_names_in_db(data_dir, {i for s in agg.values() for i in s["order"]})
     out = []
     for s in agg.values():
-        s["rate"] = (round((s["wins"] + 0.5 * s["draws"]) / s["total"] * 100, 1)
-                     if s["total"] else None)
+        s["rate"] = eff_rate(s["wins"], s["draws"], s["total"])
         s["lineup"] = [{"id": i, "name": names.get(i, f"ID {i}")} for i in s["order"]]
         out.append(s)
 
@@ -587,7 +609,7 @@ def pet_users(data_dir: str, pet_id: int, days: int = 30,
         m, w, d = int(m or 0), int(w or 0), int(d or 0)
         players.append({
             "uid": int(uid), "suit": suit or "-", "matches": m, "wins": w, "draws": d,
-            "rate": round((w + 0.5 * d) / m * 100, 1) if m else None,
+            "rate": eff_rate(w, d, m),
         })
     n_uid = len({x["uid"] for x in players})
     out = {
@@ -629,7 +651,7 @@ def pet_users(data_dir: str, pet_id: int, days: int = 30,
     if agg:
         cands = list(agg.values())
         for c in cands:
-            c["rate"] = (round((c["wins"] + 0.5 * c["draws"]) / c["total"] * 100, 1)
+            c["rate"] = (eff_rate(c["wins"], c["draws"], c["total"])
                          if c["total"] else 0.0)
         # 优先「>15 局 且 胜率 >60%」；有多个就取场次最多的
         good = [c for c in cands if c["total"] > 15 and (c["rate"] or 0) > 60]
@@ -644,8 +666,7 @@ def pet_users(data_dir: str, pet_id: int, days: int = 30,
             best["why"] = "没有「>15 局且胜率>60%」的样本，这是相对最好的一套（样本偏少，仅供参考）"
         names = _pet_names_in_db(data_dir, set(best["order"]))
         best["lineup"] = [{"id": i, "name": names.get(i, f"ID {i}")} for i in best["order"]]
-        best["rate"] = round((best["wins"] + 0.5 * best["draws"]) / best["total"] * 100, 1) \
-            if best["total"] else None
+        best["rate"] = eff_rate(best["wins"], best["draws"], best["total"])
         out["best"] = best
     return out
 
@@ -702,8 +723,15 @@ async def render_pet_users(pet_name: str, data: dict, best_nick: str = "") -> by
 
 
 async def render_player(uid: int, rows: list[dict],
-                        loadouts: list[dict] | None = None) -> bytes:
-    """单个米米号近 N 天日战绩 + 阵容，出图。"""
+                        loadouts: list[dict] | None = None,
+                        days: int | None = None) -> bytes:
+    """单个米米号近 N 天日战绩 + **战力曲线** + 阵容，出图。
+
+    曲线（2026-12-09 加）：几何由 `arena_curve.build_curve` 算，模板画 SVG。
+    **数据源就是这批 rows** —— 图上每个点的星数、表里每行的场次胜场完全同源，
+    不会再出现"图说 356 局、表说别的"这种口径打架。
+    一天都没有分数（老数据）时 `curve["ok"]` 为 False，模板自动退回纯表格。
+    """
     tot_m = sum(r["matches"] for r in rows)
     tot_w = sum(r["wins"] for r in rows)
     tot_d = sum(r["draws"] for r in rows)
@@ -719,6 +747,8 @@ async def render_player(uid: int, rows: list[dict],
         "loadouts": loadouts or [],
         "uid": uid,
         "rows": rows,
+        "days": days,
+        "curve": build_curve(uid, rows),
         "totals": {"matches": tot_m, "wins": tot_w, "draws": tot_d,
-                   "rate": round((tot_w + 0.5 * tot_d) / tot_m * 100, 1) if tot_m else None},
+                   "rate": eff_rate(tot_w, tot_d, tot_m)},
     })

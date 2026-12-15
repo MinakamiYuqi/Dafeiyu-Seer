@@ -175,7 +175,12 @@ def test_mint_class(k, name, want):
         ("无为觉者", "special"),
         ("天堂极龙兽", "physical"),
         ("修罗铠甲", "dual"),
-        ("天启星魂", "special"),
+        # ★ 2026-11-25：「天启星魂」按玩家说法=最新形态 #4677（神秘/轮回 760，攻100/特攻100 → dual）。
+        #   原来这里写 special，是 pet_alias 把「天启星魂」错指到旧形态 #3661 造成的。
+        #   kb「天启星魂·两只别混」：旧形态 #3661（远古/神秘 720）没有星启，
+        #   玩家口中的「天启星魂」按最新形态算就是 #4677。旧形态改用 id 显式锁。
+        ("天启星魂", "dual"),
+        ("3661", "special"),
         ("星辰万象·天启星魂", "dual"),
     ],
 )
@@ -188,7 +193,10 @@ def test_attack_orientation(k, name, want):
 # ── 12. 双攻机制识别 ─────────────────────────────────────────────────────
 @pytest.mark.parametrize(
     "name,want",
-    [("修罗铠甲", "skill"), ("星辰万象·天启星魂", "soul"), ("天启星魂", "flatten")],
+    # ★ 2026-11-25：「天启星魂」→ #4677，魂印「双攻值视为二者之和」→ soul；
+    #   旧形态 #3661（「攻击特攻取较高项」）→ flatten，按 id 显式锁。
+    [("修罗铠甲", "skill"), ("星辰万象·天启星魂", "soul"),
+     ("天启星魂", "soul"), ("3661", "flatten")],
 )
 def test_dual_attack_mechanism(k, name, want):
     hits = k.find_pets(name)

@@ -231,7 +231,7 @@ def resolve_names(ids, db: "str | Path | None" = None) -> dict:
         return {}
 
     out: dict = {}
-    con = sqlite3.connect(str(db), timeout=10)
+    con = sqlite3.connect(f"file:{Path(db)}?mode=ro", uri=True, timeout=10)
     try:
         q = ",".join("?" * len(ids))
         for tid, name in con.execute(f"select id, name from item where id in ({q})", ids):
@@ -346,12 +346,6 @@ def redeem(account: str, password: str, code: str,
                 sock.close()
         except Exception:      # noqa: BLE001
             pass
-        try:
-            if sock is not None:
-                sock.close()
-        except Exception:      # noqa: BLE001
-            pass
-    return out
 
 
 def selftest() -> int:

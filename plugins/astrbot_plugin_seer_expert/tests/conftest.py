@@ -71,10 +71,15 @@ def k(data_dir):
     """真实只读数据源上的 SeerKnowledge 实例。"""
     import db as db_mod
 
-    return db_mod.SeerKnowledge(
+    inst = db_mod.SeerKnowledge(
         str(data_dir / "astrbot_plugin_seer_info" / "seerapi.sqlite"),
         str(data_dir / "astrbot_plugin_seer_expert" / "kb.sqlite"),
     )
+    yield inst
+    try:
+        inst.close()
+    except Exception:
+        pass
 
 
 @pytest.fixture()

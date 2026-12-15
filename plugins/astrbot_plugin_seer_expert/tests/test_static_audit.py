@@ -67,11 +67,19 @@ def test_no_hasattr_traps(audit, rel, label):
     )
 
 
-# ── ③ 工具名重复 ─────────────────────────────────────────────────────────
+# ── ③ 工具名重复 & 跨插件命令撞车 ────────────────────────────────────────
 @pytest.mark.parametrize("rel,label", TARGETS)
 def test_no_duplicate_tools(audit, rel, label):
     issues = audit.dup_tools(str(_path(rel)), label)
     assert not issues, "工具/命令名重复注册：\n" + "\n".join(
+        f"  L{line}  {msg}" for _, line, msg in issues
+    )
+
+
+def test_no_cross_plugin_command_collisions(audit):
+    """expert 与 info 之间绝不允许注册相同的主命令名或别名。"""
+    issues = audit.cross_plugin_command_collisions()
+    assert not issues, "双插件存在命令撞车：\n" + "\n".join(
         f"  L{line}  {msg}" for _, line, msg in issues
     )
 

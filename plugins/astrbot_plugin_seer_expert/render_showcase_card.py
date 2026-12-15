@@ -85,13 +85,10 @@ def _lookup_factory(db_path: Path | None):
 async def render_showcase_card(data: dict, *, db_path: Path | None = None,
                                viewport_width: int = 940,
                                timeout_ms: int = 20000) -> bytes:
-    import jinja2
-    from playwright.async_api import async_playwright
-
-    try:                                   # 插件内
-        from .render_roster_card import _data_uri, _fetch_head
-    except ImportError:                    # 独立脚本 / 测试
-        from render_roster_card import _data_uri, _fetch_head
+    try:
+        from .render_core import data_uri as _data_uri, fetch_assets_batch, render_template_to_bytes
+    except ImportError:  # pragma: no cover
+        from render_core import data_uri as _data_uri, fetch_assets_batch, render_template_to_bytes
 
     lookup, close = _lookup_factory(db_path)
     try:
@@ -127,14 +124,15 @@ async def render_showcase_card(data: dict, *, db_path: Path | None = None,
                 "head": "",
                 "has_skin": bool(sk.get("resource_id")),
                 "skin_name": str(sk.get("name") or ""),
-                # 皮肤有头像就用皮肤的（1400xxx），否则回本体
                 "headRid": int(sk.get("resource_id") or meta.get("resource_id") or pid or 0),
             })
 
-        async with aiohttp.ClientSession() as s:
-            for c in cards:
-                raw = await _fetch_head(s, c["headRid"])
-                c["head"] = _data_uri(raw) if raw else ""
+        fetched = await fetch_assets_batch(
+            "head", [c["headRid"] for c in cards if c.get("headRid")], concurrency=12, min_bytes=200
+        )
+        for c in cards:
+            raw = fetched.get(c["headRid"], b"")
+            c["head"] = _data_uri(raw) if raw else ""
 
         ctx = {
             "target": data.get("target"),
@@ -142,22 +140,16 @@ async def render_showcase_card(data: dict, *, db_path: Path | None = None,
                 int(data.get("queriedAt") or _time.time()))),
             "cards": cards,
         }
-        env = jinja2.Environment(loader=jinja2.FileSystemLoader(_TPL_DIR), autoescape=False)
-        html = env.get_template(_TPL_FILE).render(**ctx)
-
-        async with async_playwright() as pw:
-            browser = await pw.chromium.launch()
-            try:
-                bctx = await browser.new_context(
-                    viewport={"width": viewport_width, "height": 800},
-                    device_scale_factor=2)
-                page = await bctx.new_page()
-                await page.set_content(html, wait_until="networkidle", timeout=timeout_ms)
-                await page.wait_for_timeout(400)
-                el = await page.query_selector(".wrap")
-                return await el.screenshot() if el else await page.screenshot(full_page=True)
-            finally:
-                await browser.close()
+        return await render_template_to_bytes(
+            _TPL_DIR,
+            _TPL_FILE,
+            ctx,
+            viewport_width=viewport_width,
+            viewport_height=800,
+            scale=2.0,
+            timeout_ms=timeout_ms,
+            settle_ms=300,
+        )
     finally:
         close()
 

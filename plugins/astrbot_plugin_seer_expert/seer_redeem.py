@@ -344,33 +344,6 @@ def _xm_redeem():
     spec.loader.exec_module(mod)
     _XM_MOD["mtime"], _XM_MOD["mod"] = mt, mod
     return mod
-    """拿到 `_xm/redeem.py` 这个模块。
-
-    ★ 不能直接 `from ._xm import redeem` —— `_xm` 目录**没有 `__init__.py`**，
-      不是正规包。两条路：
-        ① 插件正常运行时：`seer_pvp` 已经把 `_xm/` 注入 `sys.path`，`import redeem` 就行
-        ② 拿不到（独立加载 / 包上下文缺失）：**按文件路径直接 exec**，不依赖任何 path
-      2026-11-22 只写了 ① 的写法，结果 bot 回话里物品名全是「未知物品（id=…）」。
-    """
-    import importlib
-    import importlib.util
-    import sys
-
-    try:
-        from .seer_pvp import _XM      # noqa: PLC0415
-
-        if _XM and str(_XM) not in sys.path:
-            sys.path.insert(0, str(_XM))
-        return importlib.import_module("redeem")
-    except Exception:      # noqa: BLE001
-        pass
-    here = Path(__file__).resolve().parent / "_xm" / "redeem.py"
-    spec = importlib.util.spec_from_file_location("_seer_redeem_proto", here)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"找不到协议模块：{here}")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def _seerapi_db(data_dir=None):
@@ -615,7 +588,16 @@ def format_traces(recs: list[dict]) -> str:
     return "\n".join(lines)
 
 
-async def do_redeem(data_dir, qq: str, code: str, mmid: int | None = None) -> str:
+async def do_redeem(
+    data_dir,
+    qq: str,
+    code: str,
+    mmid: int | None = None,
+    *,
+    account: str | None = None,
+    password: str | None = None,
+    io_lock=None,
+) -> str:
     """真正干活：查在线 → 登录他的号 → 兑换 → 拼回话。
 
     Args:
@@ -637,13 +619,25 @@ async def do_redeem(data_dir, qq: str, code: str, mmid: int | None = None) -> st
     use_mmid, pwd = got
 
     # ── ① 先查在线：在线就让他先退游戏，不然一登录就把他挤掉 ──
+    # ★ 若目标号正好是插件自己的服务小号，拿自己登录查自己必然返回 online=True（自查死锁）；
+    #   此时跳过在线自查，并在 io_lock 内直接兑换，避免与同进程其他查询互撞。
+    is_self_service = bool(account and str(use_mmid) == str(account).strip())
     try:
         from .seer_online import query_online_async
     except Exception:      # noqa: BLE001
         query_online_async = None      # type: ignore[assignment]
-    if query_online_async is not None:
+    if (not is_self_service) and query_online_async is not None:
         try:
-            prof = await query_online_async(use_mmid)
+            _online_kw = {}
+            if account:
+                _online_kw["account"] = account
+            if password:
+                _online_kw["password"] = password
+            if io_lock is not None:
+                async with io_lock:
+                    prof = await query_online_async(use_mmid, **_online_kw)
+            else:
+                prof = await query_online_async(use_mmid, **_online_kw)
             if getattr(prof, "online", False):
                 return (f"你的号 {use_mmid} **现在在线** —— 先在游戏里退出来，"
                         f"不然我一登录就把你挤下线了。退了再喊我。")
@@ -657,7 +651,11 @@ async def do_redeem(data_dir, qq: str, code: str, mmid: int | None = None) -> st
     except Exception as e:      # noqa: BLE001
         return f"兑换模块加载失败：{type(e).__name__}: {e}"
     try:
-        r = await asyncio.to_thread(_R.redeem, str(use_mmid), pwd, code, 8.0)
+        if is_self_service and io_lock is not None:
+            async with io_lock:
+                r = await asyncio.to_thread(_R.redeem, str(use_mmid), pwd, code, 8.0)
+        else:
+            r = await asyncio.to_thread(_R.redeem, str(use_mmid), pwd, code, 8.0)
     except Exception as e:      # noqa: BLE001
         # 登录挂了（密码错 / 网络 / 服务器）—— 这时**码根本没发出去**，没损失
         msg = str(e)

@@ -192,12 +192,18 @@ async def render_tier_list(
             })
         resolved[tier] = items
 
-    # ── 下载立绘 ──
-    async with aiohttp.ClientSession() as s:
-        for tier in order:
-            for p in resolved[tier]:
-                raw = await _fetch_body(s, p["rid"])
-                p["img"] = _data_uri(raw) if raw else ""
+    # ── 并发下载立绘（替代串行循环）──
+    try:
+        from .render_core import data_uri as _du, fetch_assets_batch, render_template_to_bytes
+    except ImportError:  # pragma: no cover
+        from render_core import data_uri as _du, fetch_assets_batch, render_template_to_bytes
+
+    all_rids = [p["rid"] for tier in order for p in resolved[tier] if p.get("rid")]
+    fetched = await fetch_assets_batch("body", all_rids, concurrency=12, timeout_sec=12.0, min_bytes=200)
+    for tier in order:
+        for p in resolved[tier]:
+            raw = fetched.get(p["rid"], b"")
+            p["img"] = _du(raw) if raw else ""
 
     ctx_rows = []
     for tier in order:
@@ -218,31 +224,22 @@ async def render_tier_list(
         "skipped": skipped,
     }
 
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(_TPL_DIR), autoescape=False)
-    html = env.get_template(_TPL_FILE).render(**ctx)
-
     total = sum(len(v) for v in resolved.values())
     scale = _pick_scale(total)
     logger.info("[tier_list] %d 只 / %d 档 → DPR %.1f", total, len(order), scale)
 
-    async with async_playwright() as pw:
-        browser = await pw.chromium.launch()
-        try:
-            bctx = await browser.new_context(
-                viewport={"width": viewport_width, "height": 800},
-                device_scale_factor=scale,
-            )
-            page = await bctx.new_page()
-            await page.set_content(html, wait_until="networkidle", timeout=timeout_ms)
-            await page.wait_for_timeout(400)
-            el = await page.query_selector(".wrap")
-            # 用 JPEG 而不是 PNG：榜单是整块不透明底，PNG 里那堆 alpha 通道纯属浪费。
-            # 实测 50 只：PNG 1582 KB → JPEG(92) 约 400 KB，肉眼分辨不出差别。
-            shot_kw = {"type": "jpeg", "quality": 92}
-            data = (await el.screenshot(**shot_kw)) if el \
-                else (await page.screenshot(full_page=True, **shot_kw))
-        finally:
-            await browser.close()
+    data = await render_template_to_bytes(
+        _TPL_DIR,
+        _TPL_FILE,
+        ctx,
+        viewport_width=viewport_width,
+        viewport_height=800,
+        scale=scale,
+        image_type="jpeg",
+        quality=92,
+        timeout_ms=timeout_ms,
+        settle_ms=300,
+    )
     logger.info("[tier_list] 出图 %d KB", len(data) // 1024)
     return data
 

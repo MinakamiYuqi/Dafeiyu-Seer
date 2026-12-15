@@ -102,7 +102,7 @@ class _Plain:
 
 
 _module("astrbot")
-_module("astrbot.api", logger=_Logger())
+_module("astrbot.api", logger=_Logger(), llm_tool=lambda *a, **k: (lambda f: f))
 _module("astrbot.api.event", AstrMessageEvent=_AstrMessageEvent, filter=_FilterApi())
 _module("astrbot.api.star", Context=object, Star=_Star)
 _module("astrbot.api.message_components", Plain=_Plain)
@@ -313,6 +313,7 @@ for _name, _value in {
     "WhitelistHandler": _WhitelistHandler,
     "UploaderStore": _UploaderStore,
     "MilkDragonHandler": _MilkDragonHandler,
+    "_pet_image_candidates": lambda *a, **k: [],
     "close_renderer": _noop,
     "get_renderer": _noop,
     "configure_render_cache": lambda *a, **k: None,

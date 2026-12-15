@@ -64,7 +64,7 @@ table.pets tr.subhdr .name{font-weight:400}
 .petsgrid{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 .chip{background:#1a2233;border:1px solid #24304a;border-radius:6px;padding:3px 8px;font-size:12px;color:#dfe8f7}
 .chip i{color:#7f8ea8;font-style:normal;font-size:11px;margin-left:5px}
-/* 平局标记：胜率列带 * = 含平局，按 0.5 胜折算（所以会出现「0 胜但 50%」） */
+/* 平局标记：胜率列带 * = 含平局，按 1/4 胜折算（所以会出现「0 胜但 25%」） */
 .dmark{color:#f0b24b;font-weight:700;margin-left:1px}
 /* ── 阵容统计卡（2026-12-01 加）──
    刻意跟小苍星那张拉开：他们 12 只挤一行、名字和 id 混排，扫不动。
@@ -91,18 +91,75 @@ table.pets tr.subhdr .name{font-weight:400}
   align-self:center;margin-right:2px;flex-shrink:0}
 .luname{color:#dfe8f7;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .luid{color:#5c6a83;font-size:10px;font-variant-numeric:tabular-nums;flex-shrink:0}
+/* ── 战力曲线（2026-12-09 加）──
+   几何在 arena_curve.build_curve 里算好（viewBox 1000×292），这里只负责画。
+   ★ 别给 svg 加 preserveAspectRatio="none"：那会把坐标里的文字一起横向压扁。 */
+.cvhead{display:flex;align-items:baseline;gap:14px;margin:12px 0 0;flex-wrap:wrap}
+.cvnow{font-size:15px;color:#9fb0c9}
+.cvnow b{font-size:20px;color:#e8eefc;font-variant-numeric:tabular-nums;margin-left:2px}
+.cvsum{font-size:12px;color:#7f8ea8}
+svg.curve{width:100%;height:auto;display:block;margin:4px 0 2px;overflow:visible}
+svg.curve text{text-anchor:middle;font-family:"Microsoft YaHei","PingFang SC",sans-serif}
+.cvp{font-size:16px;fill:#6cb6ff;font-weight:600;font-variant-numeric:tabular-nums}
+.cvd{font-size:13px;font-variant-numeric:tabular-nums}
+.cvd.upd{fill:#3ddc97}
+.cvd.dnd{fill:#ff6b6b}
+.cvx{font-size:13px;fill:#7f8ea8;font-variant-numeric:tabular-nums}
+.cvbd{font-size:12px;fill:#6b7d99;text-anchor:start}
+.cvmiss{margin-top:1px;color:#7f8ea8;font-size:11px}
+/* 表格里的「变化」列跟曲线用同一套红绿 */
+.upd{color:#3ddc97}
+.dnd{color:#ff6b6b}
 footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 </style></head>
 <body><div class="wrap">
 <h1>{{ title }}</h1>
-<div class="sub">{% if generated_at %}数据时间 {{ generated_at }}{% endif %}{% if coverage %}　·　归因覆盖 {{ coverage.pct }}%（{{ coverage.attributed }}/{{ coverage.matches }} 场）{% endif %}</div>
+<div class="sub">{% if generated_at %}数据时间 {{ generated_at }}{% endif %}{% if coverage %}　·　归因覆盖 {{ coverage.pct }}%（{{ coverage.attributed }}/{{ coverage.matches }} 场）{% endif %}{% if epoch and epoch.since_text %}　·　<b>本池数据自 {{ epoch.since_text }} 起</b>{% endif %}</div>
 
 {% if mode == "player" %}
+{# ★ 2026-12-09：战力曲线。数据就是下面这张表的同一批 rows —— 图上的点和表里的行
+   不会两套口径。没有分数（老数据）时 curve.ok 为假，整块不画，退回纯表格。 #}
+{% if curve and curve.ok %}
+<div class="cvhead">
+  <span class="cvnow">当前<b>{{ curve.cur_rank }} {{ curve.cur_star }} 星</b></span>
+  <span class="cvsum">近 {{ curve.n }} 天 · 净变化 {% if curve.net > 0 %}+{% endif %}{{ curve.net }} 格 · 总计 {{ curve.tot_games }} 局 {{ curve.tot_wins }} 胜{% if curve.tot_draws %} {{ curve.tot_draws }} 平{% endif %}{% if curve.rate is not none %} · 得分率 {{ curve.rate }}%{% endif %}{% if days and days > rows|length %}　（要 {{ days }} 天，库里只有 {{ rows|length }} 天）{% endif %}</span>
+</div>
+<svg class="curve" viewBox="0 0 {{ curve.vb_w }} {{ curve.vb_h }}" role="img"
+     aria-label="{{ curve.n }} 天战力曲线，当前 {{ curve.cur_rank }} {{ curve.cur_star }} 星">
+  {# 跨段位分界虚线：窗口内出现两个段位才画（库里现在全是圣皇，平时不会出现） #}
+  {% for b in curve.boundaries %}
+  <line x1="{{ curve.pad_l }}" y1="{{ b.y }}" x2="{{ curve.vb_w - curve.pad_r }}" y2="{{ b.y }}" stroke="#3b4c6b" stroke-width="1" stroke-dasharray="4 5"/>
+  <text class="cvbd" x="{{ curve.pad_l + 6 }}" y="{{ b.y - 7 }}">{{ b.text }}</text>
+  {% endfor %}
+  <line x1="{{ curve.pad_l }}" y1="{{ curve.base }}" x2="{{ curve.vb_w - curve.pad_r }}" y2="{{ curve.base }}" stroke="#243049" stroke-width="2"/>
+  <polyline fill="none" stroke="#6cb6ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
+            points="{% for p in curve.points %}{{ p.x }},{{ p.y }} {% endfor %}"/>
+  {% for p in curve.points %}
+  {# 实心粗环=当天打了；细灰环=当天没打（空） #}
+  {% if p.played %}
+  <circle cx="{{ p.x }}" cy="{{ p.y }}" r="3.6" fill="none" stroke="#6cb6ff" stroke-width="3.2"/>
+  {% else %}
+  <circle cx="{{ p.x }}" cy="{{ p.y }}" r="3.6" fill="none" stroke="#7d8ea6" stroke-width="1.4"/>
+  {% endif %}
+  {% if p.label %}<text class="cvp" x="{{ p.x }}" y="{{ p.y - 12 }}">{{ p.star }}</text>{% endif %}
+  {% if p.delta %}<text class="cvd {% if p.delta > 0 %}upd{% else %}dnd{% endif %}" x="{{ p.x }}" y="{{ p.y + 22 }}">{% if p.delta > 0 %}+{% endif %}{{ p.delta }}</text>{% endif %}
+  {% endfor %}
+  {% for t in curve.xlabels %}<text class="cvx" x="{{ t.x }}" y="{{ curve.vb_h - 10 }}">{{ t.t }}</text>{% endfor %}
+</svg>
+{% if curve.skipped %}
+<div class="cvmiss">空心点=当天没打 · 点下数字和「净变化」都按格算（1 格 = 段内 1 星，升降段也只算 1 格） · {{ curve.skipped }} 天没有榜单分数（早期数据），未上曲线</div>
+{% else %}
+<div class="cvmiss">空心点=当天没打 · 点下数字和「净变化」都按格算（1 格 = 段内 1 星，升降段也只算 1 格）</div>
+{% endif %}
+{% endif %}
 <table>
-<tr><th>日期</th><th class="num">场次</th><th class="num">胜</th><th class="num">平</th><th>得分率</th></tr>
+<tr><th>日期</th><th class="num">星数</th><th class="num">变化</th><th class="num">场次</th><th class="num">胜</th><th class="num">平</th><th>得分率</th></tr>
 {% for r in rows %}
+{% set c = curve.by_date.get(r.date) if curve and curve.ok else none %}
 <tr>
   <td class="name">{{ r.date }}</td>
+  <td class="num">{% if c %}{{ c.star }}{% else %}<span class="rng">—</span>{% endif %}</td>
+  <td class="num">{% if c and c.delta is not none %}<span class="{% if c.delta < 0 %}dnd{% elif c.delta > 0 %}upd{% endif %}">{% if c.delta > 0 %}+{% endif %}{{ c.delta }}</span>{% else %}<span class="rng">—</span>{% endif %}</td>
   <td class="num">{{ r.matches }}</td>
   <td class="num">{{ r.wins }}</td>
   <td class="num">{{ r.draws }}</td>
@@ -286,7 +343,7 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 所以这里的「场」和「战绩统计」里按精灵列的那些「场次」不是同一量级（那些是携带口径）。
 <b>带绿框「换」标的精灵</b> = 相对<b>上一套同一套装</b>换进来的；第一套没有上一套，不标。
 跨套装（比如从影翼裁决换到圣芒佑界）<b>不做逐只对比</b> —— 整队本来就会换，标了反而全是绿，只在套装标签上写「换了套装」。
-胜率 =（胜 + 平 × 0.5）/ 总场；<b>「平」只在王者 / 圣皇段判得准</b>（低段位分数不动可能只是没结算）。
+胜率 =（胜 + 平 × 0.25）/ 总场；<b>「平」只在王者 / 圣皇段判得准</b>（低段位分数不动可能只是没结算）。
 <b>只统计竞技模式</b>：狂野 / 专家 / 大师打了不算。只覆盖监控队列里的号（榜单前置名次），不是全服。
 {% if suit_total and suit_total > suit_shown %}
 本图只画前 {{ suit_shown }} 套（按场次排序），共 {{ suit_total }} 套。
@@ -300,8 +357,8 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 <b>套装标题行那个「各精灵合计 N 人次场」就是本套装下各精灵场次的加总</b>，不是这套装打了 N 局
 —— 想知道套装打了多少局，看「套装战绩汇总」那张（那是对局口径）。
 {% endif %}
-平局按 0.5 胜计（胜率带 <span class="dmark">*</span> 的精灵里有平局，所以会出现「0 胜但 50%」——
-这个「胜率」其实是<b>得分率</b>，平局算半胜）；分析得分 = 矫正胜率经 log² 场次权重与 atan 压缩后的 0~100 分；
+平局按 1/4 胜计（胜率带 <span class="dmark">*</span> 的精灵里有平局，所以会出现「0 胜但 25%」——
+这个「胜率」其实是<b>得分率</b>，平局算 1/4 胜）；分析得分 = 矫正胜率经 log² 场次权重与 atan 压缩后的 0~100 分；
 评级按分档（SSS≥88 / SS≥80 / S≥71 / A≥62 / B≥40 / C≥25 / D&lt;25）。
 <b>只统计竞技模式</b>：狂野 / 专家 / 大师的对局不在内，所以「我打得比这多」是正常的。
 数据只覆盖监控队列里的号（榜单前列），不是全服。

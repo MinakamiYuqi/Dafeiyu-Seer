@@ -191,13 +191,46 @@ async def cancel_sync_tasks() -> None:
         await asyncio.gather(*pending, return_exceptions=True)
 
 
-def register_local_database(name: str):
+_local_db_mtimes: dict[str, float] = {}
+
+
+def register_local_database(name: str, watch_interval_sec: float = 60.0):
     _sync_specs.pop(name, None)
     file_path = get_plugin_db_path(name)
-    if not Path(file_path).exists():
+    p = Path(file_path)
+    if not p.exists():
         logger.warning(f"本地文件 '{file_path}' 不存在，跳过注册 {name}")
         return
+    try:
+        _local_db_mtimes[name] = p.stat().st_mtime
+    except OSError:
+        pass
     db_manager.load_from_file(name, file_path)
+
+    async def _watch_local():
+        try:
+            while True:
+                await asyncio.sleep(watch_interval_sec)
+                try:
+                    if not p.exists():
+                        continue
+                    mt = p.stat().st_mtime
+                    if mt != _local_db_mtimes.get(name):
+                        await asyncio.to_thread(db_manager.load_from_file, name, file_path)
+                        _local_db_mtimes[name] = mt
+                        logger.info(f"本地数据库 '{name}' 检测到磁盘更新，已自动热重载")
+                except Exception as exc:
+                    logger.warning(f"本地数据库 '{name}' 热重载失败: {exc}")
+        except asyncio.CancelledError:
+            raise
+
+    try:
+        old = _sync_tasks.pop(name, None)
+        if old and not old.done():
+            old.cancel()
+        _sync_tasks[name] = asyncio.create_task(_watch_local())
+    except RuntimeError:
+        pass
 
 
 async def sync_database(
@@ -715,7 +748,7 @@ class TypeCombinationResolver:
                 session.exec(
                     select(TypeCombinationORM).where(
                         TypeCombinationORM.primary_id == tid,
-                        TypeCombinationORM.secondary_id is None,
+                        col(TypeCombinationORM.secondary_id).is_(None),
                     )
                 ).all()
             )

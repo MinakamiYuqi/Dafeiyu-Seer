@@ -36,7 +36,11 @@ def src() -> str:
     p = _find_src()
     if p is None:
         pytest.skip("找不到 astrbot_plugin_seer_info/main.py")
-    return p.read_text(encoding="utf-8")
+    parts = [p.read_text(encoding="utf-8")]
+    asset_tools = p.parent / "core" / "asset_tools.py"
+    if asset_tools.is_file():
+        parts.append(asset_tools.read_text(encoding="utf-8"))
+    return "\n".join(parts)
 
 
 def _block(text: str, start_pat: str) -> str:

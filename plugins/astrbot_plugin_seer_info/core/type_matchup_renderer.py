@@ -30,15 +30,19 @@ async def build_type_matchup_render_data(type_combo: TypeCombinationORM) -> dict
 
         id_list = list(all_combo_ids)
         icon_map: dict[int, str] = {}
-        async with asyncio.TaskGroup() as tg:
-            tasks = {
-                cid: tg.create_task(ElementTypeImageGetter.get_bytes(str(cid))) for cid in id_list
-            }
-        for cid, task in tasks.items():
-            try:
-                icon_map[cid] = to_data_uri(task.result())
-            except Exception:
-                pass
+        sem = asyncio.Semaphore(16)
+
+        async def _fetch_one(cid: int) -> tuple[int, bytes | None]:
+            async with sem:
+                try:
+                    return cid, await ElementTypeImageGetter.get_bytes(str(cid))
+                except Exception:
+                    return cid, None
+
+        results = await asyncio.gather(*(_fetch_one(cid) for cid in id_list))
+        for cid, raw in results:
+            if raw:
+                icon_map[cid] = to_data_uri(raw)
 
         type_name = getattr(type_combo, "name", "未知")
         type_icon = icon_map.get(type_combo.id, "")

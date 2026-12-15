@@ -41,7 +41,7 @@ class WhitelistHandler:
                     return True
             except Exception:
                 pass
-        return self._store.contains(self._sender_id(event))
+        return self._store.is_admin(self._sender_id(event))
 
     # ------------------------------------------------------------------ #
     # 命令

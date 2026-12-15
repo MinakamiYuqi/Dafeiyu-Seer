@@ -118,3 +118,22 @@ def test_llm_tool_count(audit_mod):
     if total == 0:
         pytest.skip("一个插件入口都没找到")
     assert total >= 40, f"@llm_tool 数量掉到 {total}，低于 2026-11-16 的 40 个"
+
+
+def test_docstring_budget_not_bloated():
+    """防止 @llm_tool docstring 回膨（2026-12-15 静态压缩 26.3k -> 10.6k 字符，守住前缀成本）。"""
+    import ast
+
+    total_chars = 0
+    for rel in TARGETS:
+        path = _find(rel)
+        if path is None:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if any("llm_tool" in ast.unparse(d) for d in node.decorator_list):
+                    total_chars += len(ast.get_docstring(node) or "")
+    assert 3000 <= total_chars <= 15000, (
+        f"全部 @llm_tool docstring 总字符数异常：{total_chars}（预算上限 15000）"
+    )

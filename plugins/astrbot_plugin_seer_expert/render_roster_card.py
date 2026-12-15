@@ -146,6 +146,7 @@ async def render_roster_card(roster: dict, *, lookup, target=None, viewport_widt
         skin_row = meta.get("skin") if skin_id and skin_id < 100000 else None
         rid = _head_resource(p, {"resource_id": meta.get("resource_id") or pid}, skin_row)
         c_main, c_light = type_color(meta.get("type_id"), meta.get("primary_id"))
+        pool_tags = [_pool_badge(x) for x in (pool_of(meta.get("name") or "") if pool_of else [])]
         pets.append({
             "id": pid,
             "name": meta.get("name") or f"#{pid}",
@@ -159,36 +160,32 @@ async def render_roster_card(roster: dict, *, lookup, target=None, viewport_widt
             "type_color": c_main,
             "type_color_light": c_light,
             "catchTime": p.get("catchTime") or 0,
-            # ★ 2026-11-28（鱼片要的）：41635 每只精灵带三个刻印槽（`>3I`，off+150），
-            #   值是**刻印实例 ID**，反推不出是哪颗刻印（`刻印查询实证-20261120.md` 明确更正过：
-            #   实例值高 16 位相同不代表同款）。但**数得出装了几颗** —— 非 0 的个数。
-            #   所以这里只报数量，界面上也只画数量，不假装知道名字。
             "marks": sum(1 for x in (p.get("mintmarks") or []) if x),
-            # ★ 2026-11-28：巅峰池角标。`cost` = 大师竞技点数（左上黄字），
-            #   `bans` = 限2/限3（右上数字徽章）。池判定归 db.pool_search，这里只显示。
-            "pool_cost": next((b["txt"] for b in (
-                _pool_badge(x) for x in (pool_of(meta.get("name") or "") if pool_of else [])
-            ) if b and b["cls"] == "cost"), ""),
-            "pool_bans": [b for b in (
-                _pool_badge(x) for x in (pool_of(meta.get("name") or "") if pool_of else [])
-            ) if b and b["cls"] in ("ban2", "ban3")],
+            "pool_cost": next((b["txt"] for b in pool_tags if b and b["cls"] == "cost"), ""),
+            "pool_bans": [b for b in pool_tags if b and b["cls"] in ("ban2", "ban3")],
         })
 
-    # ── 下载头像 ──
+    # ── 并发下载头像（三级回退：皮肤 → 同名皮肤 → 本体）──
+    try:
+        from .render_core import data_uri as _du, fetch_asset, render_template_to_bytes
+    except ImportError:  # pragma: no cover
+        from render_core import data_uri as _du, fetch_asset, render_template_to_bytes
+
+    sem = asyncio.Semaphore(12)
     async with aiohttp.ClientSession() as s:
-        for p in pets:
-            raw = await _fetch_head(s, p["headRid"])
-            # 三级回退：皮肤自己的 → 同名皮肤（别的机体）→ 本体
-            # 依据：部分皮肤头像上游没做（星光艾欧「星际领航员」1400840 缺失，
-            # 但老机体 3437 的同名皮肤 1400812 存在）。
-            for alt in p.get("altRids") or []:
-                if raw:
-                    break
-                if alt != p["headRid"]:
-                    raw = await _fetch_head(s, alt)
-            if not raw and p["headRid"] != p["baseRid"]:
-                raw = await _fetch_head(s, p["baseRid"])
-            p["head"] = _data_uri(raw) if raw else ""
+        async def _load_one(pet_item: dict) -> None:
+            async with sem:
+                raw = await fetch_asset(s, "head", pet_item["headRid"], timeout_sec=12.0, min_bytes=200)
+                for alt in pet_item.get("altRids") or []:
+                    if raw:
+                        break
+                    if alt != pet_item["headRid"]:
+                        raw = await fetch_asset(s, "head", alt, timeout_sec=12.0, min_bytes=200)
+                if not raw and pet_item["headRid"] != pet_item["baseRid"]:
+                    raw = await fetch_asset(s, "head", pet_item["baseRid"], timeout_sec=12.0, min_bytes=200)
+                pet_item["head"] = _du(raw) if raw else ""
+
+        await asyncio.gather(*(_load_one(p) for p in pets), return_exceptions=True)
 
     attack = [p for p in pets if p["useFlag"] in FLAG_ATTACK]
     standby = [p for p in pets if p["useFlag"] == FLAG_STANDBY]
@@ -204,25 +201,16 @@ async def render_roster_card(roster: dict, *, lookup, target=None, viewport_widt
         "standby": standby,
     }
 
-    # ── 渲染 ──
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(_TPL_DIR), autoescape=False)
-    html = env.get_template(_TPL_FILE).render(**ctx)
-
-    async with async_playwright() as pw:
-        browser = await pw.chromium.launch()
-        try:
-            bctx = await browser.new_context(
-                viewport={"width": viewport_width, "height": 600},
-                device_scale_factor=2,
-            )
-            page = await bctx.new_page()
-            await page.set_content(html, wait_until="networkidle", timeout=timeout_ms)
-            await page.wait_for_timeout(400)
-            el = await page.query_selector(".wrap")
-            data = await el.screenshot() if el else await page.screenshot(full_page=True)
-        finally:
-            await browser.close()
-    return data
+    return await render_template_to_bytes(
+        _TPL_DIR,
+        _TPL_FILE,
+        ctx,
+        viewport_width=viewport_width,
+        viewport_height=600,
+        scale=2.0,
+        timeout_ms=timeout_ms,
+        settle_ms=300,
+    )
 
 
 async def render_roster_to_file(roster: dict, *, lookup, out_path: str,

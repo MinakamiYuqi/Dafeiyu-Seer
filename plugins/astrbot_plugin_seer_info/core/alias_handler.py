@@ -1,16 +1,93 @@
 """精灵外号（别名）查询。
 
-数据来自插件自带的别名库（`aliases.sqlite` 的 `pet_aliases` 表），
-配置里的自定义外号也会被写入同一张表，所以这里能一起看到。
+数据合并两处来源：
+  1. 插件自带的别名库（`aliases.sqlite` 的 `pet_aliases` 表，含配置里的自定义外号）；
+  2. 兄弟插件 `astrbot_plugin_seer_expert/kb.sqlite` 的 `pet_alias` 表（群聊 `/记外号` 登记的俗称，只读合并）。
 """
 
 from __future__ import annotations
+
+import os
+import sqlite3
+from pathlib import Path
 
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent
 from sqlmodel import select
 
 from ..data import PetAliasORM, PetDataGetter, db_manager
+
+
+def _expert_kb_path() -> Path | None:
+    """尝试定位 seer_expert 的 kb.sqlite（找不到返回 None，不强耦合）。"""
+    cands: list[Path] = []
+    env_dir = os.environ.get("SEER_EXPERT_DATA_DIR", "").strip()
+    if env_dir:
+        cands.append(Path(env_dir) / "kb.sqlite")
+    try:
+        from astrbot.core.utils.astrbot_path import get_astrbot_data_path
+
+        cands.append(
+            Path(get_astrbot_data_path())
+            / "plugin_data"
+            / "astrbot_plugin_seer_expert"
+            / "kb.sqlite"
+        )
+    except Exception:
+        pass
+    env_inst = os.environ.get("ASTRBOT_INSTANCE", "").strip()
+    if env_inst:
+        cands.append(
+            Path(env_inst)
+            / "core"
+            / "data"
+            / "plugin_data"
+            / "astrbot_plugin_seer_expert"
+            / "kb.sqlite"
+        )
+    for p in cands:
+        try:
+            if p.is_file():
+                return p
+        except OSError:
+            continue
+    return None
+
+
+def _kb_aliases_for_pet(pet_id: int) -> list[str]:
+    kb_path = _expert_kb_path()
+    if kb_path is None:
+        return []
+    try:
+        con = sqlite3.connect(f"file:{kb_path}?mode=ro", uri=True, timeout=2)
+    except sqlite3.Error:
+        return []
+    try:
+        rows = con.execute(
+            "select alias from pet_alias where pet_id=?", (int(pet_id),)
+        ).fetchall()
+        return [str(r[0]).strip() for r in rows if r and str(r[0]).strip()]
+    except sqlite3.Error:
+        return []
+    finally:
+        con.close()
+
+
+def _kb_alias_all() -> list[tuple[str, int]]:
+    kb_path = _expert_kb_path()
+    if kb_path is None:
+        return []
+    try:
+        con = sqlite3.connect(f"file:{kb_path}?mode=ro", uri=True, timeout=2)
+    except sqlite3.Error:
+        return []
+    try:
+        rows = con.execute("select alias, pet_id from pet_alias").fetchall()
+        return [(str(r[0]).strip(), int(r[1])) for r in rows if r and str(r[0]).strip() and r[1]]
+    except sqlite3.Error:
+        return []
+    finally:
+        con.close()
 
 
 class AliasHandler:
@@ -46,17 +123,18 @@ class AliasHandler:
 
     @staticmethod
     def _aliases(sessions, pet_id: int) -> list[str]:
+        found: set[str] = set()
         session = sessions.get("aliases")
-        if session is None:
-            return []
-        try:
-            rows = session.exec(
-                select(PetAliasORM.name).where(PetAliasORM.target_id == pet_id)
-            ).all()
-        except Exception as e:
-            logger.warning(f"外号查询失败: {e}")
-            return []
-        return sorted({str(row) for row in rows if str(row).strip()})
+        if session is not None:
+            try:
+                rows = session.exec(
+                    select(PetAliasORM.name).where(PetAliasORM.target_id == pet_id)
+                ).all()
+                found.update(str(row).strip() for row in rows if str(row).strip())
+            except Exception as e:
+                logger.warning(f"外号查询失败: {e}")
+        found.update(_kb_aliases_for_pet(pet_id))
+        return sorted(found)
 
     def _summary(self, sessions) -> str:
         session = sessions.get("aliases")
@@ -67,10 +145,14 @@ class AliasHandler:
         except Exception as e:
             logger.warning(f"别名库统计失败: {e}")
             return "❌别名库读取失败"
-        if not rows:
+        kb_rows = _kb_alias_all()
+        if not rows and not kb_rows:
             return "🏷️ 别名库是空的。发「外号 <精灵名>」也查不到东西。"
-        targets = {row.target_id for row in rows}
+        pairs = {(str(r.name).strip(), int(r.target_id)) for r in rows if str(r.name).strip()}
+        pairs.update(kb_rows)
+        targets = {tid for _, tid in pairs}
+        extra = f"（含群聊自记 {len(kb_rows)} 条）" if kb_rows else ""
         return (
-            f"🏷️ 别名库共 {len(rows)} 条外号，覆盖 {len(targets)} 只精灵。\n"
-            "发「外号 <精灵名或ID>」看具体某只。"
+            f"🏷️ 别名库共 {len(pairs)} 条外号{extra}，覆盖 {len(targets)} 只精灵。\n"
+            "发「外号 <精灵名或ID>」看具体某只；登记新外号用 `/记外号 外号 精灵名`。"
         )

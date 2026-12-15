@@ -1,34 +1,10 @@
 # -*- coding: utf-8 -*-
 """seerapi / aliases 两个同步库的下载与更新。
 
-从 seer_info 解耦出来，让 seer_expert 自己维护这两个库，
-不再依赖第三方插件（astrbot_plugin_seer_info，GPL v3 改造版）。
-
-设计参照 manual_sync.py：标准 logging + aiohttp，CLI 侧也能直接调用。
-
-数据来源
---------
-seerapi.sqlite   赛尔号游戏数据镜像（160 表）
-    https://github.com/Murmansk-Seer/seerapi
-    releases/download/seerapi-data-latest/seerapi-data.sqlite
-    指纹：同目录 seerapi-data.sqlite.sha256
-
-aliases.sqlite   精灵别名库
-    https://github.com/Murmansk5000/IronsBot
-    releases/download/alias-db-latest/aliases-data.sqlite
-    指纹：同目录 aliases-data.sqlite.sha256
-
-update
-------
-两个库都会每小时比对一次上游 .sha256。流程：
-
-    取远端指纹 → 与本地记录的指纹比对
-      ├─ 一致：跳过（不发一次 DB 请求）
-      └─ 不一致：下载 → 验货闸门 → 备份旧库 → 原子替换
-
-**验货闸门是硬性的**：上游曾经漏发 34 张表（含 pet_special_effect），
-同步逻辑无校验直接覆盖，导致专属名词查询全部静默失效。
-宁可不更新，也不接受一个残缺的库。
+核心铁律（已修复先替换再校验删库 Bug）：
+    取远端指纹 → 与本地指纹比对
+      ├─ 一致：跳过（不发下载请求、不写冗余备份）
+      └─ 不一致：下载到 .tmp → 验货闸门（校验 .tmp）→ 合格后才备份旧库 → 原子替换
 """
 from __future__ import annotations
 
@@ -37,11 +13,15 @@ import hashlib
 import logging
 import os
 import shutil
-import socket
 import tempfile
 import time
 
 import aiohttp
+
+try:
+    from .net_proxy import make_session, probe_proxy_async, probe_proxy_sync
+except ImportError:  # pragma: no cover - direct script execution
+    from net_proxy import make_session, probe_proxy_async, probe_proxy_sync
 
 logger = logging.getLogger(__name__)
 
@@ -75,41 +55,16 @@ SEERAPI_REQUIRED_TABLES = (
     "pet_special_effect",
 )
 ALIAS_MIN_BYTES = 30 * 1024   # 实际约 52KB，低于 30KB 视为残缺
-BACKUP_KEEP = 5                            # 每个库最多保留几份 .bak
-
-
-_SYNC_PROXY_DEFAULT_PORT = 7890   # 本机 Clash Party 的 HTTP 口（与 main.py:_PROXY_PORT 一致）
+BACKUP_KEEP = 3               # 每个库最多保留几份 .bak（避免磁盘膨胀）
 
 
 def _sync_proxy() -> str:
-    """github.com 直连不通时走本机代理；本机没代理就返回空串（保持直连）。
-
-    2026-11-24 十六号鱼：aiohttp **不读系统代理**，所以 main.py 里的「代理守护」
-    即便把 Clash 拉起来了，同步请求照样走直连 → github releases 20 秒超时 →
-    每小时同步一次失败一次（日志 `取远端指纹失败（ClientConnectorError）`）。
-    这里显式探测本地代理端口，探测不到就不设代理，保证在别人没有 Clash 的机器上
-    行为不变（直连）。探测超时 0.2 秒，一小时一次，可忽略。
-
-    环境变量 SEER_SYNC_PROXY 可覆盖：
-        未设置 → 自动探测（默认行为）
-        "http://..." → 强制使用该代理
-        ""（空串）→ 强制直连
-    """
-    override = os.environ.get("SEER_SYNC_PROXY")
-    if override is not None:
-        return override.strip()
-    try:
-        with socket.create_connection(("127.0.0.1", _SYNC_PROXY_DEFAULT_PORT), timeout=0.2):
-            return f"http://127.0.0.1:{_SYNC_PROXY_DEFAULT_PORT}"
-    except OSError:
-        return ""
+    return probe_proxy_sync("SEER_SYNC_PROXY")
 
 
-def _session() -> aiohttp.ClientSession:
-    proxy = _sync_proxy()
-    if proxy:
-        return aiohttp.ClientSession(headers=HEADERS, proxy=proxy)
-    return aiohttp.ClientSession(headers=HEADERS)
+async def _make_session() -> aiohttp.ClientSession:
+    proxy = await probe_proxy_async("SEER_SYNC_PROXY")
+    return make_session(headers=HEADERS, proxy=proxy, ssl_verify=True)
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -139,11 +94,12 @@ def _backup(db_path: str) -> str | None:
         logger.warning("[data_sync] 备份失败（继续更新）：%s", exc)
         return None
 
+    parent = os.path.dirname(db_path)
     base = os.path.basename(db_path)
     olds = sorted(
         (
-            os.path.join(os.path.dirname(db_path), n)
-            for n in os.listdir(os.path.dirname(db_path))
+            os.path.join(parent, n)
+            for n in os.listdir(parent)
             if n.startswith(base + ".bak-")
         ),
         key=os.path.getmtime,
@@ -210,7 +166,6 @@ async def _remote_sha(session: aiohttp.ClientSession, url: str) -> str:
     async with session.get(url, timeout=aiohttp.ClientTimeout(total=30)) as resp:
         resp.raise_for_status()
         text = (await resp.text()).strip()
-    # 文件内容可能整行就是 hash，也可能是 "<hash>  filename"
     return text.split()[0].lower() if text else ""
 
 
@@ -233,24 +188,31 @@ def _write_sha(db_path: str, sha: str) -> None:
         logger.warning("[data_sync] 指纹落盘失败：%s", exc)
 
 
-async def _download(
-    session: aiohttp.ClientSession, url: str, dest: str, timeout_sec: int = 300
-) -> None:
+async def _download_to_temp(
+    session: aiohttp.ClientSession, url: str, dest_dir: str, timeout_sec: int = 300
+) -> str:
+    """Download directly to a temp file in dest_dir WITHOUT touching the live DB."""
     timeout = aiohttp.ClientTimeout(total=timeout_sec)
-    async with session.get(url, timeout=timeout) as resp:
-        resp.raise_for_status()
-        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest), suffix=".tmp")
-        try:
+    fd, tmp = tempfile.mkstemp(dir=dest_dir, suffix=".sync.tmp")
+    try:
+        async with session.get(url, timeout=timeout) as resp:
+            resp.raise_for_status()
             with os.fdopen(fd, "wb") as f:
+                fd = -1
                 async for chunk in resp.content.iter_chunked(256 * 1024):
                     f.write(chunk)
-            await asyncio.to_thread(os.replace, tmp, dest)
-        except BaseException:
+        return tmp
+    except BaseException:
+        if fd >= 0:
             try:
-                os.unlink(tmp)
+                os.close(fd)
             except OSError:
                 pass
-            raise
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 async def _sync_one(
@@ -260,47 +222,60 @@ async def _sync_one(
     db_path: str,
     validate,
 ) -> str:
-    """单个库的同步流程。返回一句状态描述。"""
+    """单个库的原子安全同步：先校验临时文件，合格后才备份旧库并替换。"""
     if not url:
         return f"{name}: 未配置上游，跳过"
-    if not os.path.isdir(os.path.dirname(db_path)):
+    dest_dir = os.path.dirname(db_path)
+    if not os.path.isdir(dest_dir):
         return f"{name}: 目录不存在，跳过"
 
-    async with _session() as session:
-        try:
-            remote = await _remote_sha(session, sha_url)
-        except Exception as exc:  # noqa: BLE001
-            return f"{name}: 取远端指纹失败（{type(exc).__name__}），跳过"
+    tmp_path = ""
+    session = await _make_session()
+    try:
+        async with session:
+            try:
+                remote = await _remote_sha(session, sha_url)
+            except Exception as exc:  # noqa: BLE001
+                return f"{name}: 取远端指纹失败（{type(exc).__name__}），跳过"
 
-        if not remote:
-            return f"{name}: 远端指纹为空，跳过"
+            if not remote:
+                return f"{name}: 远端指纹为空，跳过"
 
-        # 已下载的文件和指纹同时存在才算「已是最新」
-        if remote == _recorded_sha(db_path) and os.path.isfile(db_path):
-            # 放线程：62MB 的 sha256 同步算要几十秒，会卡死事件循环
-            local = await asyncio.to_thread(_sha256_file, db_path)
-            if local == remote:
-                return f"{name}: 已是最新（{remote[:12]}）"
-            logger.warning("[data_sync] %s 指纹一致但内容不符，重新下载", name)
+            # 已下载的文件和指纹同时存在才算「已是最新」
+            if remote == _recorded_sha(db_path) and os.path.isfile(db_path):
+                local = await asyncio.to_thread(_sha256_file, db_path)
+                if local == remote:
+                    return f"{name}: 已是最新（{remote[:12]}）"
+                logger.warning("[data_sync] %s 指纹一致但内容不符，重新下载", name)
 
-        try:
-            await _download(session, url, db_path)
-        except Exception as exc:  # noqa: BLE001
-            return f"{name}: 下载失败（{type(exc).__name__}: {exc}）"
+            try:
+                tmp_path = await _download_to_temp(session, url, dest_dir)
+            except Exception as exc:  # noqa: BLE001
+                return f"{name}: 下载失败（{type(exc).__name__}: {exc}）"
 
-    # 放线程：校验要开 sqlite、查表、数行，同步跑会卡事件循环
-    ok, detail = await asyncio.to_thread(validate, db_path)
-    if not ok:
-        # 不合格就整包丢弃，绝不覆盖旧库
-        try:
-            os.unlink(db_path)
-        except OSError:
-            pass
-        logger.error("[data_sync] %s 验货未通过，已丢弃下载文件：%s", name, detail)
-        return f"{name}: 验货未通过（{detail}），已丢弃、保留旧库"
+        # 校验临时文件（绝不提前覆盖线上库！）
+        ok, detail = await asyncio.to_thread(validate, tmp_path)
+        if not ok:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            logger.error("[data_sync] %s 验货未通过，已丢弃临时文件（旧库完好）：%s", name, detail)
+            return f"{name}: 验货未通过（{detail}），已丢弃、保留旧库"
 
-    await asyncio.to_thread(_write_sha, db_path, remote)
-    return f"{name}: 已更新 → {detail}"
+        # 验货通过后，仅在确实需要更新时备份旧库，再原子替换
+        if os.path.isfile(db_path):
+            await asyncio.to_thread(_backup, db_path)
+        await asyncio.to_thread(os.replace, tmp_path, db_path)
+        tmp_path = ""
+        await asyncio.to_thread(_write_sha, db_path, remote)
+        return f"{name}: 已更新 → {detail}"
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
 
 
 async def sync_seerapi(db_path: str) -> str:
@@ -319,22 +294,41 @@ async def sync_aliases(db_path: str) -> str:
     return status
 
 
-async def sync_all(data_dir: str) -> dict[str, str]:
-    """data_dir 里放 seerapi.sqlite / aliases.sqlite。
+async def sync_all(data_dir: str, kb_path: str | None = None) -> dict[str, str]:
+    """同步 seerapi.sqlite / aliases.sqlite（仅在远端变化且验货通过后才备份并替换）。
 
-    两个库都会在覆盖前自动备份（保留最近 BACKUP_KEEP 份）。
-    aliases 的本地改动请写进 aliases_local_overlay.sqlite，
-    否则会被上游版本覆盖掉。
+    同步有更新后自动触发一次离线预编译索引构建（不阻断主流程）。
     """
     out: dict[str, str] = {}
     seerapi_path = os.path.join(data_dir, "seerapi.sqlite")
     alias_path = os.path.join(data_dir, "aliases.sqlite")
 
-    if os.path.isfile(seerapi_path):
-        await asyncio.to_thread(_backup, seerapi_path)
     out["seerapi"] = await sync_seerapi(seerapi_path)
-
-    if os.path.isfile(alias_path):
-        await asyncio.to_thread(_backup, alias_path)
     out["aliases"] = await sync_aliases(alias_path)
+
+    updated = any("已更新" in v for v in out.values())
+    if updated and os.path.isfile(seerapi_path):
+        def _rebuild() -> str:
+            import sqlite3 as _sq
+            try:
+                from . import seer_paths as _sp
+                from .kb_core.build_index import build_compiled_index
+            except ImportError:
+                import seer_paths as _sp  # type: ignore[no-redef]
+                from kb_core.build_index import build_compiled_index  # type: ignore[no-redef]
+            kp = kb_path or str(_sp.plugin_data_dir("astrbot_plugin_seer_expert") / "kb.sqlite")
+            if not os.path.isfile(kp):
+                return "跳过（kb.sqlite 不存在）"
+            con = _sq.connect(kp, timeout=15)
+            try:
+                res = build_compiled_index(seerapi_path, con, force=True)
+                return f"已重建（{res.get('skills', 0)}技能/{res.get('soulmods', 0)}魂印/{res.get('elapsed_ms', 0)}ms）"
+            finally:
+                con.close()
+
+        try:
+            out["index"] = await asyncio.to_thread(_rebuild)
+            logger.info("[data_sync] 离线预编译索引：%s", out["index"])
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[data_sync] 离线预编译索引重建跳过：%s", exc)
     return out

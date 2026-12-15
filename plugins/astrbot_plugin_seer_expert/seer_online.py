@@ -51,6 +51,9 @@ class UserProfile:
     # 2052 给的
     reg_time: int = 0
 
+    # 被查询的目标正好是当前登录查询所用的服务小号本身（自己查自己必然显示在线）
+    is_self_service_account: bool = False
+
     errors: list[str] = field(default_factory=list)
 
     @staticmethod
@@ -123,6 +126,8 @@ def _query_all(target: int, account: str | None = None,
     acc, pwd = _creds(account, password)
     h = _import_headless()
     sock, ser, uid = h.login(acc, pwd)
+    if int(uid) == int(target):
+        prof.is_self_service_account = True
     reader = _Reader(sock)
     try:
         # ── 2051 基础资料 ──
@@ -193,7 +198,12 @@ def format_online(p: UserProfile) -> str:
     lines = [f"**{p.user_id}**" + (f"（{p.nick}）" if p.nick else "")]
 
     # 在线状态 —— 这个最重要，放最前
-    if p.online:
+    if p.is_self_service_account:
+        lines.append(
+            "· 状态：**该号是 Bot 自己的服务小号**（当前查到的在线是本查询自身登录所致，"
+            "平时不常驻挂机、无人游玩，用它查询或兑换不会顶掉真人）"
+        )
+    elif p.online:
         line = "在线"
         if p.server_id:
             line += f"，服务器 {p.server_id}"

@@ -116,7 +116,10 @@ def _raw_query(account: str, password: str, key: int, sub_key: int) -> bytes:
         # 收包：headless 的 recv_one 返回 (cmd_id, result, body)
         sock.settimeout(3.0)
         for _ in range(40):
-            cmd, _result, rbody = h.recv_one(sock)
+            pkt = h.recv_one(sock)
+            if pkt is None:
+                break
+            cmd, _result, rbody = pkt
             if cmd == 4481:
                 return rbody
     finally:
@@ -202,9 +205,12 @@ def probe_latest_sync(key: int, *, account: str | None = None,
             got = b""
             for _ in range(40):
                 try:
-                    cmd, _r, rbody = h.recv_one(sock)
+                    pkt = h.recv_one(sock)
                 except Exception:
                     break
+                if pkt is None:
+                    break
+                cmd, _r, rbody = pkt
                 if cmd == 4481:
                     got = rbody
                     break
@@ -235,6 +241,82 @@ def _fmt_period(sub_key: int) -> str:
     return s or "未标注"
 
 
+# ── 本期窗口：按官方节奏算，不靠接口（接口里根本没有时间字段）────────────
+# ★ 2026-12-10（鱼片给游戏内界面截图核对）：
+#     限制级   11月27日12点 ~ 12月3日0点     → 11-27 是周五
+#     准限制级 12月4日12点 ~ 12月10日0点
+#   即 **周五 12:00 开，到下周四 00:00 关**（5.5 天），剩下 1.5 天结算 + 周更。
+#   两池共用同一个 sub_key（12-04 那期界面发的仍然是 20261127），
+#   所以 sub_key 是「这一轮的起点」，不是「每周换一个」——
+#   限2 占它自己那周，限3 顺延一周。
+VOTE_OPEN_HOUR = 12
+
+
+def vote_window(key: int, sub_key: int, now: _dt.datetime | None = None) -> dict | None:
+    """按官方节奏推算某一期的起止时刻。
+
+    Args:
+        key: 191（限制级）/ 192（准限制级）。
+        sub_key: 这一轮的起点（那一轮的**第一个周五**，如 20261127）。
+        now: 当前时刻（测试用）；None 取系统时间。
+
+    Returns:
+        dict：start / end（datetime）、state（upcoming·open·closed）、left（剩余，仅 open）
+        形状不对（不是 8 位日期、或者那天不是周五）就返回 None —— **不硬算**，
+        宁可图上不显示时间，也别印一个错的时间上去。
+    """
+    s = str(sub_key or "").strip()
+    if len(s) != 8 or not s.isdigit():
+        return None
+    try:
+        d0 = _dt.date(int(s[:4]), int(s[4:6]), int(s[6:8]))
+    except ValueError:
+        return None
+    if d0.weekday() != 4:          # 4 = 周五；sub_key 不是周五说明我们对它的理解错了
+        return None
+    base = d0 + _dt.timedelta(days=0 if int(key) == 191 else 7)
+    start = _dt.datetime.combine(base, _dt.time(VOTE_OPEN_HOUR, 0))
+    end = _dt.datetime.combine(base + _dt.timedelta(days=6), _dt.time(0, 0))
+
+    now = now or _dt.datetime.now()
+    if now < start:
+        state = "upcoming"
+    elif now <= end:
+        state = "open"
+    else:
+        state = "closed"
+    return {"start": start, "end": end, "state": state,
+            "left": (end - now) if state == "open" else None}
+
+
+def fmt_window(win: dict | None, *, short: bool = True) -> str:
+    """窗口 → 一行字。``short`` 省掉年份（图上够用）。
+
+    ★ 只有「进行中」才带倒计时，「还没开始」也直说；**「已结束」故意不写** ——
+      服务端常常晚一期才建新期次号，万一新一期已经在投、而我们查到的还是旧 key，
+      写上「已结束」就是假消息（2026-12-04 已经为「投票还没开始」踩过一次同类坑）。
+      只报区间，让群友自己看时间。
+    """
+    if not win:
+        return ""
+    fmt = "%m-%d %H:%M" if short else "%Y-%m-%d %H:%M"
+    s = win["start"].strftime(fmt)
+    e = win["end"].strftime(fmt)
+    if win["state"] == "open":
+        sec = int(win["left"].total_seconds())
+        h, m = sec // 3600, sec % 3600 // 60
+        if h and m:
+            tail = f"还剩 {h} 小时 {m} 分"
+        elif h:
+            tail = f"还剩 {h} 小时"
+        else:
+            tail = f"还剩 {max(m, 1)} 分"
+        return f"{s} ~ {e}（{tail}）"
+    if win["state"] == "upcoming":
+        return f"{s} ~ {e}（还没开始）"
+    return f"{s} ~ {e}"
+
+
 def format_vote(data: dict, *, limit: int = 20) -> str:
     """投票榜文字版（不看图也能读）。"""
     if data.get("error"):
@@ -251,6 +333,9 @@ def format_vote(data: dict, *, limit: int = 20) -> str:
         f"{data['label']} 投票榜 · {_fmt_period(data.get('sub_key'))} 期"
         f"（共 {len(rows)} 项）"
     ]
+    # 窗口时间（2026-12-10）：图上的小字缩放后读不出来，文字版必须带上
+    if data.get("window_text"):
+        lines.append(f"投票窗口 {data['window_text']}")
     # ★ 2026-12-04（二十二号鱼）：**别断言「投票还没开始」**。
     #   实测：日历上「最近的周五」是 12-04，但服务端那一期 0 条、11-27 期有数据。
     #   原代码据此判 current_open=False 并输出「当期投票还没开始」，而群友那边限三投票
@@ -277,17 +362,26 @@ def format_vote(data: dict, *, limit: int = 20) -> str:
 #   ① 限三投票当天开始了，但问「投票」默认还是出限二；
 #   ② 问「限三投票」数据是对的，可工具嘴上说「是 27 号的旧数据，投票还没开始」。
 #   ②是假消息：数据就是当期在投的。实测（2026-12-04 22:24，sub_key=20261127）：
-#       key=191 限2：20 条，579/578/578/578/578 —— **几乎全同票 = 上一轮已封盘的结果**
+#       key=191 限2：20 条，579/578/578/578/578 —— 几乎全同票（≠ 官方抹平，见下面的纠正）
 #       key=192 限3：30 条，567/518/503/…        —— **梯度明显 = 正在投**
 #   「一期只投一个池」仍然成立，只是服务端把**上一个池的最终结果**留在同一个期号下，
 #   所以光看「有没有数据」分不出谁在投，得看票数是不是还在分化/变化。
 
-#: 榜首前 5 名的极差 / 榜首票数，低于这个值判「已封盘»
+#: 票数分散度门槛。**不是「已封盘」判据**，只在「两池都有数据、又没抓到票数变化」时
+#: 挑一个更可能是当期在投的（启发式，会错 —— 见 _spread_ratio 的说明）。
 SETTLED_SPREAD = 0.05
 
 
 def _spread_ratio(rows: list[dict]) -> float:
-    """票数分散度 = (第1名 - 第5名) / 第1名。封盘后大家票数趋同，这个值趋近 0。"""
+    """票数分散度 = (第1名 - 第5名) / 第1名。
+
+    **只描述分布形状，不能反推「投票结没结束」** —— 2026-12-10 鱼片纠正过：
+    票数挤成一团是**玩家集中投「让自己讨厌的精灵进去」**（限制池本质是 ban 位），
+    大家盯同一批目标、抢得凶，**不是官方封盘后把票数抹平**。所以：
+      · 齐平（接近 0）→ 目标集中、竞争激烈
+      · 拉开          → 票分散在更多目标上
+    两种都可能出现在「正在投」的一期里。真正的进度信号只有「票数有没有变」。
+    """
     scores = sorted((int(r.get("score") or 0) for r in rows), reverse=True)
     if len(scores) < 5 or scores[0] <= 0:
         return 0.0
@@ -335,15 +429,22 @@ def analyse_pools_sync(*, account: str | None = None, password: str | None = Non
     """两个池都探一遍，判断这一期哪个池在投。
 
     判据按可靠性排序：
-      ① **票数快照对比** —— 和上次查询比，票数变了 = 那个池在投（最硬）
-      ② **票数分散度** —— 前 5 名几乎同票 = 已封盘；有明显梯度 = 在投（启发式）
-      ③ 都判不出来 → 取分散度大的那个；还平手就按「限3 是新池」优先
+      ⓪ **时间窗口** —— 官方节奏算出来的起止（`vote_window`），现在落在里面就是它（最硬）。
+         「过没过」直接比时间，不用看票数长什么样。
+      ① **票数快照对比** —— 和上次查询比，票数变了 = 那个池在投（观测，硬）。
+         窗口算不出来时靠它；也算不出来就是「新一期开了但服务端还没换 sub_key」。
+      ② **全过期且票数没动** → `basis="closed"`：现在根本不在投票时间，
+         给最近结束的那期，并在 why 里说清楚（别硬挑一个说是「在投」）。
+      ③ **票数分散度** —— 只描述形状（齐平=目标集中抢得凶），**不能**当「在投/已结束」的判据；
+         仅在前面都判不出来时兜底挑一个，why 里说明是推测
+      ④ 还平手就按「限3 是新池」优先
 
     返回::
 
         {"period": 20261127,
          "pools": {"191": {...}, "192": {...}},
-         "active": 192, "basis": "snap|spread|fallback|none", "why": "..."}
+         "active": 192, "basis": "window|snap|closed|spread|fallback|only|none",
+         "why": "..."}
     """
     out: dict = {"period": 0, "pools": {}, "active": 0, "basis": "none", "why": ""}
     snap = _load_snap()
@@ -380,6 +481,19 @@ def analyse_pools_sync(*, account: str | None = None, password: str | None = Non
         _save_snap(new_snap)
         return out
 
+    # ⓪ 时间窗口（最硬）：官方节奏算得出、而且现在正落在里面 → 不用猜
+    #   2026-12-10 鱼片一句点破：起止时间既然定死了，「现在过没过」直接比时间就行，
+    #   比 spread（形状）和 snap（要两次查询）都硬。所以它排在最前面。
+    #   算不出来（sub_key 不是周五）就跳过，接着走后面那几条启发式。
+    wins = {k: vote_window(int(k), out["pools"][k]["sub_key"]) for k in have}
+    open_now = [k for k in have if wins[k] and wins[k]["state"] == "open"]
+    if len(open_now) == 1:
+        out["active"] = int(open_now[0])
+        out["basis"] = "window"
+        out["why"] = "按官方节奏，这个池的投票窗口现在正开着"
+        _save_snap(new_snap)
+        return out
+
     # ① 快照对比：同一期次里票数有变化 = 在投
     moving = []
     for k in have:
@@ -394,17 +508,36 @@ def analyse_pools_sync(*, account: str | None = None, password: str | None = Non
         out["why"] = "和上次查询比，只有这个池的票数在变"
         return out
 
-    # ② 分散度：梯度大的是在投的
+    # ② 窗口都算得出来、且全过期，票数也没动 → 现在根本不在投票时间
+    #   这时候「挑一个池」其实是误导，直接说实话：给最近结束的那期，标明不在投。
+    computed = [k for k in have if wins[k]]
+    if computed and all(wins[k]["state"] != "open" for k in computed):
+        k = max(computed, key=lambda x: wins[x]["end"])
+        out["active"] = int(k)
+        out["basis"] = "closed"
+        out["why"] = ("两个池的投票窗口都已经过了，现在不在投票时间；"
+                      f"给的是最近一期（窗口到 {wins[k]['end'].strftime('%m-%d %H:%M')}）")
+        return out
+
+    # ③ 分散度：梯度大的是在投的
     loose = [k for k in have
              if out["pools"][k]["spread"] >= SETTLED_SPREAD]
     if len(loose) == 1:
-        out["active"] = int(loose[0])
+        k = loose[0]
+        out["active"] = int(k)
         out["basis"] = "spread"
-        out["why"] = (f"这个池票数还在分化（前5名极差 {out['pools'][loose[0]]['spread'] * 100:.0f}%），"
-                      "另一个池票数已经齐平（上一轮封盘）")
+        # ★ 2026-12-10：原来写「这个池票数**还在**分化」—— 错。
+        #   spread 是**分布形状**（前 5 名极差占榜首的比例），不是变化量。
+        #   投票入口关了以后票数就不再动，但梯度照样在（没有任何官方行为会抹平它），
+        #   所以「还在分化」会把人误导成「还有人在投」。只描述形状，不说进行时。
+        out["why"] = (f"这个池票数有梯度（前5名极差 {out['pools'][k]['spread'] * 100:.0f}%），"
+                      "另一个池票数更集中（目标不同，不代表它已结束）")
+        # 有旧快照可比、且两个池的票数都没动 → 补一句事实，别让人以为在涨
+        if snap and not moving:
+            out["why"] += "；不过两次查询之间票数没有变化"
         return out
 
-    # ③ 兜底：分散度大的那个；平手取限3（新池先开）
+    # ④ 兜底：分散度大的那个；平手取限3（新池先开）
     ranked = sorted(have, key=lambda k: (-out["pools"][k]["spread"], -int(k)))
     out["active"] = int(ranked[0])
     out["basis"] = "fallback"

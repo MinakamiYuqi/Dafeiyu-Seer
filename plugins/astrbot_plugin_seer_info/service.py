@@ -22,7 +22,8 @@ _IMAGE_FORMATS: dict[bytes, tuple[str, str]] = {
 _shared_session: aiohttp.ClientSession | None = None
 _session_lock = asyncio.Lock()
 _image_cache: OrderedDict[str, bytes] = OrderedDict()
-_MAX_IMAGE_CACHE = 128
+_MAX_IMAGE_CACHE = 512
+_MAX_DISK_IMAGE_CACHE = 300
 _fallback_cache: bytes | None = None
 
 
@@ -88,6 +89,14 @@ def save_bytes_to_temp_file(image_bytes: bytes, suffix: str | None = None) -> st
         return str(path)
     path.write_bytes(image_bytes)
     _temp_file_cache[key] = str(path)
+    if len(_temp_file_cache) > _MAX_DISK_IMAGE_CACHE:
+        try:
+            files = sorted((x for x in _get_cache_dir().iterdir() if x.is_file()), key=lambda x: x.stat().st_mtime)
+            for old in files[: max(0, len(files) - _MAX_DISK_IMAGE_CACHE)]:
+                old.unlink(missing_ok=True)
+            _temp_file_cache.clear()
+        except OSError:
+            pass
     logger.info(f"图片缓存创建: {filename} ({len(image_bytes) / (1024 * 1024):.2f} MB)")
     return str(path)
 

@@ -83,8 +83,10 @@ class AttributeHandler:
 
         yield event.plain_result(msg)
 
+        from .common_handler import _SenderOnlyFilter
+
         try:
-            await handler(event)
+            await handler(event, session_filter=_SenderOnlyFilter())
         except TimeoutError:
             yield event.plain_result("⏰选择超时，已退出")
         except Exception as e:

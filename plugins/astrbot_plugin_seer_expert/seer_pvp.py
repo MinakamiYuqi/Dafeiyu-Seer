@@ -39,7 +39,7 @@ _XM_CANDIDATES = [
     _HERE.parent / "_re" / "xm",          # ② 开发工作区
 ]
 # ③ 想额外指定一份：设环境变量 SEER_XM_DIR
-#   ★ 2026-11-23：这里原来是写死的 `G:\dsh workspace\_re\xm`（作者本机路径）。
+#   ★ 2026-11-23：这里原来写死了开发机本地路径，已改由环境变量 SEER_XM_DIR 提供。
 #     别人机器上必然不存在，虽然会被跳过、无害，但没必要把作者目录结构留在代码里。
 _extra_xm = os.environ.get("SEER_XM_DIR", "").strip()
 if _extra_xm:
@@ -634,17 +634,42 @@ def _prune_cache(out_dir: str, keep: int = 60) -> None:
         pass
 
 
+def _default_roster_dir() -> str:
+    try:
+        from .seer_paths import roster_cache_dir
+        return roster_cache_dir()
+    except Exception:
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache", "roster")
+
+
 def _render(target: int, roster: dict, image_dir: str | None, pool_of=None) -> str:
     from .render_roster_card import render_roster_to_file
 
     lookup, seer = _lookup_factory(roster)
     try:
         payload = {"target": target, "queriedAt": time.time(), "pets": roster.get("pets") or []}
-        out_dir = image_dir or os.path.join(str(_HERE), "cache", "roster")
+        out_dir = image_dir or _default_roster_dir()
         os.makedirs(out_dir, exist_ok=True)
         out = os.path.join(out_dir, f"roster_{target}_{int(time.time())}.png")
         asyncio.run(render_roster_to_file(payload, lookup=lookup, out_path=out,
                                           pool_of=pool_of))
+        _prune_cache(out_dir)
+        return out
+    finally:
+        seer.close()
+
+
+async def _render_async(target: int, roster: dict, image_dir: str | None, pool_of=None) -> str:
+    """Async roster render on the caller's event loop (no nested asyncio.run)."""
+    from .render_roster_card import render_roster_to_file
+
+    lookup, seer = _lookup_factory(roster)
+    try:
+        payload = {"target": target, "queriedAt": time.time(), "pets": roster.get("pets") or []}
+        out_dir = image_dir or _default_roster_dir()
+        os.makedirs(out_dir, exist_ok=True)
+        out = os.path.join(out_dir, f"roster_{target}_{int(time.time())}.png")
+        await render_roster_to_file(payload, lookup=lookup, out_path=out, pool_of=pool_of)
         _prune_cache(out_dir)
         return out
     finally:
@@ -656,10 +681,16 @@ async def query_roster_async(target: int, account: str | None = None,
                              want_image: bool = True,
                              image_dir: str | None = None,
                              pool_of=None) -> dict:
-    return await asyncio.to_thread(
+    data = await asyncio.to_thread(
         query_roster_sync, target, account, password,
-        want_image=want_image, image_dir=image_dir, pool_of=pool_of,
+        want_image=False, image_dir=image_dir, pool_of=pool_of,
     )
+    if want_image and not data.get("error") and (data.get("roster") or {}).get("pets"):
+        try:
+            data["image"] = await _render_async(target, data["roster"], image_dir, pool_of=pool_of)
+        except Exception as exc:  # noqa: BLE001
+            data.setdefault("warnings", []).append(f"渲染失败: {exc}")
+    return data
 
 
 def format_roster(data: dict) -> str:

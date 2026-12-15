@@ -29,6 +29,16 @@
     color: #e6cfc2;
     letter-spacing: .5px;
   }
+  /* 本期起止 + 采集时刻（2026-12-10 鱼片要求从页脚挪到最上面） */
+  .title .sub2 {
+    display: block;
+    margin-top: 5px;
+    font-size: 14px;
+    font-weight: 400;
+    color: #d8b7a4;
+    letter-spacing: .3px;
+    font-variant-numeric: tabular-nums;
+  }
 
   /* ── 榜单 ── */
   .list { padding: 8px 14px 4px; }
@@ -41,10 +51,33 @@
     border-radius: 10px;
   }
   .row:nth-child(odd) { background: #fbf9f3; }
+  /* ★ 2026-12-10：斑马纹改由「名次奇偶」决定，不再用 nth-child ——
+     插了「必定进池 / 待定」分界行之后，nth-child 会整体错一位，条纹全翻。 */
+  .row.alt { background: #fbf9f3; }
   /* 前三名单独描边 */
   .row.top1 { background: #fff6e0; box-shadow: inset 3px 0 0 #f0b429; }
   .row.top2 { background: #f8f7f2; box-shadow: inset 3px 0 0 #b8b8c0; }
   .row.top3 { background: #fbf4ee; box-shadow: inset 3px 0 0 #cf8a5c; }
+
+  /* 「必定进池 / 按环境表现定」的分界线（2026-12-10 加）
+     官方原文：限2 前 6、限3 前 15 **必定**进池，再往后才看环境。 */
+  .cut {
+    margin: 7px 8px 5px;
+    padding-top: 7px;
+    border-top: 2px dashed #c9bda6;
+    font-size: 12px;
+    color: #8a8172;
+    letter-spacing: .3px;
+  }
+  /* 第二条线：12 / 25 是「待定区」的上界，再往后本轮不参与（2026-12-10 鱼片要求标出来） */
+  .cut2 {
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px solid #ded5c2;
+    color: #9a9080;
+  }
+  /* 超出待定区的行：压暗。它们票数已经跟结果无关，但留着能看完整榜 */
+  .row.dim { opacity: .42; }
 
   .rank {
     width: 34px;
@@ -135,13 +168,20 @@
   <div class="title">
     {{ title }}
     {% if subtitle %}<span class="sub">{{ subtitle }}</span>{% endif %}
+    {% if window_text or stamp %}<span class="sub2">{% if window_text %}{{ window_label }} {{ window_text }}{% endif %}{% if window_text and stamp %}　·　{% endif %}{% if stamp %}采集 {{ stamp }}{% endif %}</span>{% endif %}
   </div>
 
   {% if note %}<div class="note">{{ note }}</div>{% endif %}
 
   <div class="list">
     {% for r in rows %}
-    <div class="row{% if r.rank == 1 %} top1{% elif r.rank == 2 %} top2{% elif r.rank == 3 %} top3{% endif %}">
+    {% if cutoff and r.rank == cutoff + 1 %}
+    <div class="cut">↑ 以上 {{ cutoff }} 位必定进池 · 以下按环境表现定</div>
+    {% endif %}
+    {% if bound and bound > cutoff and r.rank == bound + 1 %}
+    <div class="cut cut2">候选到第 {{ bound }} 名 · 以下本轮不参与</div>
+    {% endif %}
+    <div class="row{% if r.rank % 2 %} alt{% endif %}{% if bound and r.rank > bound %} dim{% endif %}{% if r.rank == 1 %} top1{% elif r.rank == 2 %} top2{% elif r.rank == 3 %} top3{% endif %}">
       <span class="rank">{{ r.rank }}</span>
       {% if r.img %}<img class="art" src="{{ r.img }}" alt="">{% else %}<div class="art missing"></div>{% endif %}
       <span class="nm">{{ r.name }}</span>
@@ -153,7 +193,7 @@
 
   <div class="footer">
     <span>{{ footer_left }}</span>
-    <span>{{ footer_right }}</span>
+    {% if footer_right %}<span>{{ footer_right }}</span>{% endif %}
   </div>
 </div>
 </body>

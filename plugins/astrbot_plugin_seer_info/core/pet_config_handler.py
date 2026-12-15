@@ -667,6 +667,7 @@ class PetConfigHandler:
 
         meta = merge_meta(target.meta, author=patch.author, note=patch.note)
         try:
+            self._migrate_legacy(pet_id)
             folder = self._pet_dir(pet_id)
             folder.mkdir(parents=True, exist_ok=True)
             (folder / f"{target.index}.json").write_text(
@@ -708,6 +709,7 @@ class PetConfigHandler:
             uploader=base.uploader,
             updated_at=meta_now(),
         )
+        self._migrate_legacy(pet_id)
         folder = self._pet_dir(pet_id)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"{int(index)}.json").write_text(meta_dumps(meta), encoding="utf-8")
@@ -720,6 +722,7 @@ class PetConfigHandler:
         找不到这套时返回 None。
         ★ 必须重排：不挪的话删掉第 2 套会剩 1、3，查询显示成「第 1/2 套」和「第 3/2 套」。
         """
+        self._migrate_legacy(pet_id)
         variants = self.variants(pet_id)
         target = next((v for v in variants if v.index == int(index)), None)
         if target is None:
