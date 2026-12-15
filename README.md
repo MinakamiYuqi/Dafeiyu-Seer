@@ -1,53 +1,226 @@
 <div align="center">
 
-<img src="assets/banner.jpg" width="100%" alt="大肥鱼站在赛尔号飞船顶上">
+<img src="assets/hero_banner.jpg" width="100%" alt="大肥鱼在赛尔号星舰观景甲板挥手">
 
-# 大肥鱼 占领赛尔号
+# 🐳 大肥鱼 · 占领赛尔号
 
-**给 QQ 群用的赛尔号数据查询机器人**
+**懂机制、会算血、能出图、还不瞎编的 QQ 群赛尔号全能数据官**
 
-精灵 / 技能 / 魂印 / 套装 / 刻印 / 伤害计算 / 先手判定 / 阵容战绩
+*精灵图鉴 · 魂印与 Lv0 机制 · 伤害演算 · 11 档必先判定 · 顶配配置图 · 12 格实时阵容 · 巅峰池与投票榜 · 限量兑换码秒换*
 
-[![AstrBot](https://img.shields.io/badge/AstrBot-%3E%3D4.27.2-4B8BBE?style=flat-square)](https://github.com/AstrBotDevs/AstrBot)
-[![License](https://img.shields.io/badge/license-GPL%20v3-blue?style=flat-square)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square)](https://www.python.org/)
+<br>
+
+[![AstrBot](https://img.shields.io/badge/AstrBot-%3E%3D4.27.2-4B8BBE?style=for-the-badge&logo=robot&logoColor=white)](https://github.com/AstrBotDevs/AstrBot)
+[![Release](https://img.shields.io/badge/Release-v1.2.0-00A8E8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/tag/v1.2.0)
+[![LLM Tools](https://img.shields.io/badge/LLM_Tools-56_个专精工具-6C63FF?style=for-the-badge)](#features)
+[![Knowledge](https://img.shields.io/badge/赛学知识库-1519_条结论-2EA043?style=for-the-badge)](#data)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![License](https://img.shields.io/badge/License-GPL%20v3-blue?style=for-the-badge)](LICENSE)
+
+<br>
+
+[**✨ 核心能力**](#features) ·
+[**🖼️ 效果画廊**](#gallery) ·
+[**🚀 3 分钟安装**](#install) ·
+[**🧠 架构亮点**](#architecture) ·
+[**📚 数据与踩坑**](#data) ·
+[**🌙 项目故事**](#story) ·
+[**📋 更新记录**](#changelog)
 
 </div>
 
 ---
 
-> **🆕 最新：v1.2.0（2026-12-15）** · [下载 Release](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/tag/v1.2.0)
+> [!TIP]
+> **🆕 最新版本：v1.2.0（2026-12-15）** · **[前往 Release 下载](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/tag/v1.2.0)**
 >
-> - **双插件底层融合与模块化重构**：共享进程级单实例 Chromium（带引用计数 + 600 秒闲置自动回收内存）；彻底消除 `/异常`、`/别名` 跨插件命令撞车（新增外号改为 `/记外号`，异常总表改为 `/异常分类`，且外号查询自动合并群聊自记别名）；`db.py` 拆分为 `kb_core/` 领域模块、`main.py` 重逻辑抽离至 `services/` 与 `core/`
-> - **离线预编译索引 + FTS5 + 自动增量语义检索**：`kb_core/build_index.py` 半秒内物化全库 27,495 个技能标签、魂印派生与统一别名表，配招与魂印识别走 O(1) 查表；`kb.sqlite` 新增 CJK 二元分词 FTS5、数据化热编辑 `trigger_rules` 与跨重启配置图缓存 `session_kv`
-> - **对话体验与 Token 成本双优化**：56 个 `@llm_tool` docstring 静态瘦身 **-59.8%**（保持全量工具列表与前缀缓存 100% 稳定）；新增 5 分钟赛尔话题粘性状态机（短追问不失忆）、意图微卡按需注入与不破缓存的联网搜索硬拦截
-> - **战绩与实时功能升级**：战绩卡新增每日星数**战力曲线**、平局统一按 **0.25 胜**计、「竞技」池口径统一、服务小号自查在线死锁修复、可选本地协议网关 `scripts/seer_gateway.py` + `gateway_client.py`
->
-> 完整更新记录在文末 「更新记录」 一节（在页面里搜 `### 2026-12-15` 可直接到）。
+> - **双插件底层融合**：共享进程级单实例 Chromium（带引用计数 + **600 秒闲置自动回收内存**），彻底消除 `/异常`、`/别名` 跨插件命令撞车；`seer_expert` 与 `seer_info` 深度模块化重构。
+> - **离线预编译索引 + 极速检索**：0.4 秒物化全库 **27,495 条技能标签**、魂印派生与统一别名表，配招与魂印识别走 O(1) 查表；`kb.sqlite` 新增 CJK 二元分词 FTS5、数据化触发规则与跨重启缓存。
+> - **对话更顺、账单更省**：56 个 `@llm_tool` docstring 静态瘦身 **-59.8%**（保持全量工具列表与 Prompt 前缀缓存 100% 稳定），新增 **5 分钟赛尔话题粘性状态机**（短追问不失忆）与不破缓存的联网搜索硬门控。
+> - **战绩与群友图库同步大更新**：个人战绩卡新增每日星数**战力曲线**、平局统一按 **0.25 胜**计、服务小号自查防死锁、新增可选本机协议网关 `scripts/seer_gateway.py`；群友配置图库扩充至 **84 只精灵 / 132 张投稿（75 MB）**！
 
-## ⚠️ 怎么装（先看这里，30 秒）
+---
 
-**先说一个坑**：**不要把这个仓库的 URL 填进 AstrBot 的「从 URL 安装」**，会失败。
+## 💡 为什么 QQ 群需要一只「大肥鱼」？
 
-原因是 AstrBot 要求**仓库根目录**就有 `metadata.yaml`，而本仓库是「一个仓库装两个插件 +
-README + 命令行工具」，插件在 `plugins/` 子目录里。它看不到子目录。
+让普通大模型直接联网答赛尔号问题，经常会出现「魂印张冠李戴、伤害拍脑袋估、拿着三年前的贴吧水帖当圣旨、追问一句对面血量就忘掉刚刚在算哪只精灵」的惨剧。
 
-**正确的装法有两种，任选一个。**
+**大肥鱼走的是完全不同的路——把所有能本地查证与精确计算的事，统统交给三源数据库与专用工具：**
 
-## 📋 装之前：你要准备什么
-
-### 必需（缺了就装不起来或查不了）
-
-| 项 | 从哪来 | 说明 |
+| 群聊高频痛点 | 普通联网 AI | 🐳 大肥鱼（多源本地引擎） |
 |---|---|---|
-| **AstrBot ≥ 4.27.2** | 官方 | 插件 `metadata.yaml` 里有 `astrbot_version` 校验，低于这个版本装不上 |
-| **一个赛尔号小号**（米米号 + 密码） | 自己注册一个 | 查战绩 / 阵容要登录游戏。**别用你正在玩的主号** —— 同一账号只能一个在线，bot 一登录就把你挤下线 |
-| **`seerapi.sqlite`**（约 62 MB） | 插件启动时自动下载 | 下载失败也可以手动放到 `plugin_data/astrbot_plugin_seer_info/` |
+| **查精灵 / 魂印 / 词条** | 容易把旧版机制、同名技能和玩家段子混成一锅粥 | 严守三源口诀：**定义查 `effectDes`，数据查 `seerapi`，结论查 `kb`**，附带 Lv0 道具技能 |
+| **算斩杀线 / 算面板** | 心算加减乘除都能算错，常常漏掉魂印派生或套装增减伤 | 本地高精度演算：一步步算到**「还剩 29 点血」**，自动识别魂印派生并直接渲染配置图 |
+| **判谁先手（必先）** | 靠背过期记忆，遇到冷门机制直接蒙 | 直查 **11 档 `first_move_rank` 必先等级表**，同级还能告诉你「看谁是房主」 |
+| **问黑话俗称 & 连续追问** | 「巢子」「大黑」认不得；追问「那对面 1100 血呢」瞬间失忆 | 内置 **740+ 别名**（支持群里 `/记外号` 随时教）+ **5 分钟赛尔话题粘性**，短追问丝滑续上 |
+| **查实时阵容 / 巅峰 / 换码** | 根本连不上游戏服务器 | 无头客户端直连：查 12 格出战阵容、4 格展示位、巅峰池、投票日榜、限量码**防顶号秒换** |
 
-小号的账号密码**怎么给**（推荐环境变量，别写进配置文件）：
+> **三源黄金口诀**：`官方词条（effectDes）` → 没命中再查 `玩家结论（kb.facts）` → 仍未命中才老实说「库里没有」，**绝不靠幻觉瞎编**；引用玩家结论时会明确标明出处。
+
+---
+
+<a id="features"></a>
+## ✨ 核心能力全景
+
+本仓库由两个**完全解耦、可独立安装也可强强联合**的 AstrBot 插件组成：
+- **`astrbot_plugin_seer_expert`**（查询与计算主力 · **47 个 LLM 工具 + 26 条命令**）
+- **`astrbot_plugin_seer_info`**（图鉴卡片与群友互动 · **9 个 LLM 工具 + 19 条命令**）
+
+### 一、星舰档案馆：查资料 · 算伤害 · 出配置（零账号，装完就能用）
+
+<div align="center">
+<img src="assets/section_data.jpg" width="92%" alt="大肥鱼在星舰档案馆翻阅全息图鉴与属性球">
+</div>
+
+不需要绑定任何赛尔号账号，装上插件、等首次同步完本地数据库，大肥鱼就能立刻变身全群最靠谱的「赛学百事通」：
+
+| 能力模块 | 大肥鱼能帮你做什么 | 群里可以这样随口问 |
+|---|---|---|
+| **全维资料速查** | 查精灵种族/属性/魂印/第五/技能池（含 **175 只精灵、264 个 Lv0 道具补强技能**）、刻印、装备、套装（直连 `suit_bonus` 真战斗效果）、称号、道具、异常状态分类 | `王之哈莫魂印是啥` / `惊雷刻印什么属性` / `冰暗打光神秘几倍` / `巢子是谁` |
+| **赛学机制库** | 覆盖 **640+ 官方词条** + **1,519 条玩家实测结论** + **322 条文档规则** + **168 篇 B 站专栏精炼**（支持 CJK 二元分词 FTS5 毫秒检索） | `弥沦之镜怎么算` / `非本系技能吃哪些增伤` / `未触发在官方语法里指什么` |
+| **本地硬核演算** | ① **伤害计算器**：带套装/魂印/增减伤/联防逐步演算斩杀线；② **必先判定**：查 11 档 `first_move_rank`；③ **配装与面板反推**：学习力/性格/刻印/魂印派生一步出图 | `1199血艾夏拉会不会被掉命斩` / `月照和谱尼谁先手` / `顶配无极圣武怎么配，出张图` |
+| **群友配置图 & 互动** | 收录群友实打实配出来的**配置图库**（含作者署名、备注、收录时间，支持自助改备注与删改）+ **精灵高清立绘/皮肤/图标查询** + **奶龙恶搞图库** + `/记外号` 随时教新黑话 | `群友的南霜配置图看看` / `西曼德妮怎么配` / `/立绘 谱尼` / `/记外号 某外号 某精灵` |
+
+---
+
+### 二、巅峰战术指挥室：实时战绩 · 阵容窥屏 · 巅峰投票 · 限量码秒换
+
+<div align="center">
+<img src="assets/section_pvp.jpg" width="92%" alt="大肥鱼在全息战术沙盘前挥动星光指挥棒">
+</div>
+
+只要在环境变量或插件配置里填入**一个专用的赛尔号小号**，大肥鱼就能直连游戏服务器，把竞技场的最新战况实时投屏到 QQ 群里：
+
+| 实时功能 | 核心亮点 | 常用触发方式 |
+|---|---|---|
+| **查巅峰战绩** | 实时拉取段位、当前/历史最高星数，以及**竞技 / 狂野 / 专家 / 大师**四模式场次与胜率 | `查巅峰 123456789` |
+| **查 12 格出战阵容** | 完整扒出 **6 只出战 + 6 只待命**，渲染高清阵容卡（带**大师竞技点 / 限二限三 / 刻印槽数**三类角标），支持语音播报 | `查阵容 123456789` |
+| **查主页 4 格展示位** | 走只读协议查看某人主页展示的 4 只核心精配：皮肤头像、天赋、性格、学习力六项、**三槽刻印名/等级/宝石** | `/展示位 123456789` |
+| **巅峰精灵池出图** | 复刻游戏内「巅峰圣战精灵池」界面，附带上游 `pvp.db` **数据版本时间戳**方便对账 | `/巅峰池`（限0/2/3）· `/巅峰池 专家` · `/巅峰池 大师` |
+| **巅峰投票日榜** | 拉取游戏内实时票数排名（`cmd 4481`）并绘制条形图；**前 N 名即下期生效池名单**，空窗期自动回溯最近一期 | `/巅峰投票` |
+| **限量兑换码代换** | **私聊 `/绑定` 本地 Fernet 加密存凭据**（密钥独立存放）；群里**仅认号主本人**触发；登录前**先查在线防顶号**；自动查表翻译道具与刻印属性，支持 `/兑换记录` 查账 | 私聊 `/绑定 米米号 密码` → 群里 `/兑换 兑换码` |
+| **进阶：巅峰战绩看板** *(可选)* | 若本机额外运行独立巅峰监控进程，即可解锁**精灵 × 套装战绩榜（SSS~D 评级）**、**个人近期战绩 + 每日星数战力曲线**、**「谁在玩这只精灵」** 与每日自动日报 | 详见下方[可选功能说明](#optional-features) |
+
+---
+
+<a id="gallery"></a>
+## 🖼️ 实战效果画廊
+
+> 以下全部为大肥鱼在 QQ 群里的**真实输出与渲染截图**（不含任何 PS 效果）。
+
+### 🔬 数据速查与高精度演算
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <div align="center"><b>① 顶配面板计算 & 一键出配置图</b></div>
+      <p align="center"><img src="assets/config.jpg" width="100%" alt="顶配无极圣武配置图"></p>
+      <sub>算完六项面板直接出图，还会主动交代：「魂印那个派生我自动认出来了，不用你手动填」。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <div align="center"><b>② 群友配置图速查</b></div>
+      <p align="center"><img src="assets/xman.jpg" width="100%" alt="西曼德妮配置"></p>
+      <sub>直接调出图库里的群友实战配装，连「谁配的、附言备注、收录时间」一起标清楚。</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <div align="center"><b>③ 逐步伤害演算（精确到个位数血量）</b></div>
+      <p align="center"><img src="assets/damage.jpg" width="100%" alt="伤害计算"></p>
+      <sub>问「1199 血艾夏拉会不会被掉命斩」—— 一路算到<b>还剩 29 点血</b>，顺带补刀「要是没晨曦，1289 直接送走」。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <div align="center"><b>④ 11 档必先等级表判定</b></div>
+      <p align="center"><img src="assets/first.jpg" width="100%" alt="必先判定"></p>
+      <sub>绝不靠背答案：混布 vs 天马同级 rank 2 看房主；谱尼「永恒」rank 1 必先压制月照 rank 9。</sub>
+    </td>
+  </tr>
+</table>
+
+### ⚔️ 实时阵容、巅峰战绩与战绩看板
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <div align="center"><b>⑤ 查 12 格出战与待命阵容</b></div>
+      <p align="center"><img src="assets/roster.jpg" width="100%" alt="查阵容"></p>
+      <sub>报一个米米号，6 出战 + 6 待命全扒出来，还能配合语音把阵容念给你听。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <div align="center"><b>⑥ 查巅峰四模式战绩</b></div>
+      <p align="center"><img src="assets/peak.jpg" width="100%" alt="查巅峰信息"></p>
+      <sub>竞技 17/17、狂野 22/23、专家 15/15、大师 15/15 —— 连大肥鱼都忍不住吐槽「这号干净得有点吓人」。</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <div align="center"><b>⑦ 精灵 × 套装战绩榜（可选监控）</b></div>
+      <p align="center"><img src="assets/arena_board.jpg" width="100%" alt="精灵×套装战绩榜"></p>
+      <sub>按套装分区展示人次场、得分率、人数与 SSS~D 评级，顶部自带数据时间与归因覆盖率。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <div align="center"><b>⑧ 某号近期战绩与常用套装（可选监控）</b></div>
+      <p align="center"><img src="assets/arena_player.jpg" width="100%" alt="某个号的近期战绩与阵容"></p>
+      <sub>上半看日战绩与战力走势，下半按套装拆解「最近到底在拿什么打」；v1.2.0 已新增每日星数曲线。</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><b>📸 点我展开更多截图：巅峰池（竞技 / 专家 / 大师）、巅峰投票日榜、兑换码代换（6 张）</b></summary>
+<br>
+
+#### 巅峰精灵池出图（`/巅峰池` · `/巅峰池 专家` · `/巅峰池 大师`）
+
+`限0` = 禁止携带、`限2` = 12 格最多带 2 只、`限3` = 最多带 3 只（三档互不重叠）。底部带上游 `pvp.db` 数据版本时间戳，与游戏内页面顶部完全对得上。
+
+<div align="center">
+<img src="assets/pool_arena.jpg" width="38%" alt="竞技限制池">&nbsp;
+<img src="assets/pool_expert.jpg" width="36%" alt="专家禁用池">&nbsp;
+<img src="assets/pool_master.jpg" width="21%" alt="大师竞技点">
+</div>
+
+#### 巅峰投票日榜（`/巅峰投票`）
+
+实测验证：投票前 N 名 = 下期生效名单一票不差（限2 前 12 名、限3 前 25 名）。两池**交替投票**，尚未开投时自动回溯最近一期并明确标注。
+
+<div align="center">
+<img src="assets/vote_limit2.jpg" width="48%" alt="限制池投票（限2）">&nbsp;
+<img src="assets/vote_limit3.jpg" width="42%" alt="准限制池投票（限3）">
+</div>
+
+#### 群里限量兑换码代换（私聊 `/绑定` → 群里 `/兑换`）
+
+<div align="center">
+<img src="assets/redeem.jpg" width="60%" alt="群里 @bot 兑换兑换码">
+</div>
+
+<sub>注：截图为早期版本，新版已自动查 `item` / `mintmark` 表翻译物品全名与刻印属性，翻不到才写「未知物品（id=…）」，绝不瞎编。三道安全闸门：Fernet 密钥分离加密、仅限号主本人触发、先查在线防顶号（支持单 QQ 绑多号，`/兑换 码 米米号` 显式切号）。</sub>
+
+</details>
+
+---
+
+<a id="install"></a>
+## 🚀 3 分钟快速安装
+
+> [!CAUTION]
+> **避坑第一条：千万不要把本仓库的 GitHub URL 直接填进 AstrBot 的「从 URL 安装」！**
+>
+> AstrBot 要求**仓库根目录**就是 `metadata.yaml`，而本仓库同时收纳了两个插件 + 命令行工具 + 文档（插件位于 `plugins/` 子目录），直接填仓库 URL 会安装失败。请按下面两种正确姿势之一安装。
+
+### 第 1 步：装前准备
+
+| 准备项 | 是否必需 | 说明 |
+|---|---|---|
+| **AstrBot ≥ 4.27.2** | 必需 | `metadata.yaml` 内含版本校验，低于此版本无法加载 |
+| **一个专用赛尔号小号**（米米号 + 密码） | 查实时战绩/阵容/投票时必需 | **切勿填你正在玩的主号！**同一账号同时只能在线一个，bot 登录会挤掉主号。只查图鉴/伤害/配置图可先不填 |
+| **能连通 `github.com` 与 `cnb.cool`** | 必需 | 首次启动自动同步约 62 MB `seerapi.sqlite` 与 15 个 `manual_db` 官方词条库 |
+
+**推荐用环境变量提供服务小号**（不要把密码明文写进 git 或配置文件）：
 
 ```powershell
-# Windows：用户级环境变量，设完重启 AstrBot 生效
+# Windows (PowerShell)：写入用户级环境变量，重启 AstrBot 生效
 [Environment]::SetEnvironmentVariable("SEER_ACCOUNT",  "你的米米号", "User")
 [Environment]::SetEnvironmentVariable("SEER_PASSWORD", "你的密码",   "User")
 ```
@@ -58,73 +231,36 @@ export SEER_ACCOUNT=你的米米号
 export SEER_PASSWORD=你的密码
 ```
 
-也可以在 AstrBot 面板 → 插件配置里填 `seer_account` / `seer_password`
-（**两个都留空时才回落环境变量**）。
+> 也可以在 AstrBot 面板 → 插件配置中填写 `seer_account` / `seer_password`（两者均留空时自动回落环境变量）。**本仓库代码中不含任何真实账号、密码、QQ 号或本机路径。**
 
-> **代码里没有任何真实账号。** 米米号、密码、QQ 号、本机路径全部只能由你自己提供 ——
-> 仓库里出现的那几个数字都是 `123456789` 这种占位示例。
+---
 
-### 可选（不配就少一块功能，不影响其余）
+### 第 2 步：下载并安装插件（两种方式任选）
 
-| 功能 | 需要的配置 | 不配会怎样 |
+#### 方式 A：直接下载 Release 压缩包（最省事，推荐）
+
+直接点击下表下载**永远指向最新版**的插件包：
+
+| 下载链接 | 定位与内容 | 大小 |
 |---|---|---|
-| **巅峰战绩看板 / 某人近 7 天战绩** | 本机跑**巅峰监控**（`_re/xm/`），**还要第二个小号长期在线** | 这两个命令会说「没有数据」，其余功能照常 |
-| 开发通知（留言板有改动时私聊提醒） | `dev_notify_qq` = 你的 QQ | 不提醒 |
-| 代理守护（直连断了自己拉起代理） | `SEER_PROXY_LAUNCHER` = `.lnk` / `.exe` 路径 | 不管代理，网络问题自己处理 |
-| 无头客户端单独调试（`headless.py`） | `SEER_XM_DIR` = 那份 `_xm/` 的路径 | 只在插件自带的 `_xm/` 里找 |
-| 群友配置图上传白名单 | `pet_config_uploaders`，写法 `昵称=UID` | 谁都不能上传配置图 |
+| **[astrbot_plugin_seer_expert.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_plugin_seer_expert.zip)** | **查询与演算主力**（47 LLM 工具 + 26 命令 + 内置 9.14 MB 脱敏知识库种子 `kb_seed.sqlite`） | **4.1 MB** |
+| **[astrbot_plugin_seer_info.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_plugin_seer_info.zip)** | **图鉴卡与群友互动**（9 LLM 工具 + 19 命令：配置图投稿库、奶龙图库、立绘与素材查询） | **0.3 MB** |
 
-> ### ⚠ 关于「巅峰战绩监控」—— 大多数人不需要它
->
-> 它不是插件的一部分，是一个**独立进程**：
->
-> ```
-> 要第二个赛尔号小号（和查询用的那个分开）
-> 要一台长期开机、每天在竞技时段（周间 11-15/18-22，周末 11-23:30）跑着的机器
-> 要能容忍它每 3 分钟登录一次游戏
-> ```
->
-> 学生党电脑挂着无所谓，工作电脑 / 偶尔开一下的机器就不合适了。
-> **只想要查询功能的话，装完插件就够，完全跳过这一节。**
-> 战绩数据以后会通过 Release 定期分发（不装监控也能看），目前还没做。
+> [!NOTE]
+> **开箱自带 1,519 条赛学知识库**：`seer_expert.zip` 内置脱敏 `kb_seed.sqlite`（含 1,519 条玩家结论 / 322 条文档规则 / 168 篇专栏 / 372 条俗称 / 必先等级表 / 27,495 条预编译技能标签）。首次启动自动复制到 `plugin_data/astrbot_plugin_seer_expert/kb.sqlite`；**若本地已有 `kb.sqlite` 则直接跳过，升级绝不覆盖你攒下来的知识！**
 
-### 方式一：下载 Release 里的插件包（推荐，不用 git）
+下载完成后二选一导入 AstrBot：
 
-**直接点这两个链接下载**（永远是最新版）：
+- **网页上传（最简单）**：打开 `AstrBot 面板 → 插件 → 安装插件 → 从文件安装`，分别上传上述两个 `.zip` 即可。
+- **服务器命令行解压**：
+  ```bash
+  cd <AstrBot 目录>/data/plugins
+  unzip astrbot_plugin_seer_expert.zip -d astrbot_plugin_seer_expert
+  unzip astrbot_plugin_seer_info.zip   -d astrbot_plugin_seer_info
+  ```
+  > ⚠️ **务必带上 `-d 插件名`**！zip 根目录直接是 `metadata.yaml`，漏写 `-d` 会把文件平铺到 `plugins/` 里。
 
-| 文件 | 作用 | 大小 |
-|---|---|---|
-| [astrbot_plugin_seer_expert.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_plugin_seer_expert.zip) | **查询主力**（47 个 LLM 工具 + 内置脱敏种子知识库）：精灵 / 技能 / 魂印 / 套装 / 刻印 / 伤害计算 / 先手判定 / 巅峰池 / 巅峰投票 / 兑换代换 | 4.1 MB |
-| [astrbot_plugin_seer_info.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_plugin_seer_info.zip) | **数据层 + 群友互动**（9 个 LLM 工具）：图鉴卡、奶龙图库、群友配置图投稿库、素材图标与立绘查询 | 0.3 MB |
-
-（也可以去 [Releases](../../releases) 页看更新说明再下）
-
-> **包内自带知识库**：`astrbot_plugin_seer_expert.zip` 里有一个脱敏 `kb_seed.sqlite`
-> （1519 条玩家结论 / 322 条文档规则 / 168 篇专栏 / 372 条俗称 / 必先等级表 / 27,495 条预编译技能标签）。
-> 首次启动时它会自动复制到 `plugin_data/astrbot_plugin_seer_expert/kb.sqlite`；
-> **如果那里已经有 kb.sqlite 就跳过，不会覆盖你自己积累的内容**。
-
-然后二选一：
-
-**A. 网页上传**（最省事）
-
-```
-AstrBot 面板 → 插件 → 安装插件 → 从文件安装 → 选中 zip → 上传
-两个 zip 各传一次
-```
-
-**B. 命令行**（AstrBot 装在服务器上的话）
-
-```bash
-cd <AstrBot 目录>/data/plugins
-unzip astrbot_plugin_seer_expert.zip -d astrbot_plugin_seer_expert
-unzip astrbot_plugin_seer_info.zip   -d astrbot_plugin_seer_info
-```
-
-⚠ **注意 `-d`**：zip 里是插件内容本身（`metadata.yaml` 在最外层），
-所以要解压到一个**和插件同名的空目录**里。直接 `unzip xxx.zip` 会把文件倒进当前目录。
-
-### 方式二：clone 仓库后手动复制
+#### 方式 B：Git Clone 后复制目录
 
 ```bash
 git clone https://github.com/MinakamiYuqi/Dafeiyu-Seer.git
@@ -132,1015 +268,325 @@ cp -r Dafeiyu-Seer/plugins/astrbot_plugin_seer_expert  <AstrBot 目录>/data/plu
 cp -r Dafeiyu-Seer/plugins/astrbot_plugin_seer_info    <AstrBot 目录>/data/plugins/
 ```
 
-（Windows 用 `xcopy /E /I` 或直接拖文件夹）
+---
 
-### 可选：图库包（配置图 + 奶龙图）
+### 第 3 步：选装群友图库包（开箱即看 132 张配置图 + 26 张奶龙图）
 
-装完是**空的** —— 配置图和奶龙图都是群友一张张攒出来的，不在插件代码里。
-想一装就有内容，下载这两个包：
+群友配置图和奶龙图体积较大，不随插件代码打包（刚装完时 `/配置` 与奶龙图库是空的）。想要开箱即用，可按需下载：
 
-| 文件 | 内容 | 大小 |
+| 图库包 | 内容规模 | 大小 |
 |---|---|---|
-| [seer_pet_configs.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/download/v1.2.0/seer_pet_configs.zip) | 84 只精灵的配置图 + 面板数据（132 张，2026-12-15 更新） | 75 MB |
-| [seer_milk_dragon.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/download/v1.1.1/seer_milk_dragon.zip) | 26 张奶龙恶搞图 | 43 MB |
+| **[seer_pet_configs.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/download/v1.2.0/seer_pet_configs.zip)** | **84 只精灵 / 132 张群友实战配置图** + 面板元数据（2026-12-15 更新） | **75 MB** |
+| **[seer_milk_dragon.zip](https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/download/v1.1.1/seer_milk_dragon.zip)** | **26 张奶龙恶搞表情图** | **43 MB** |
 
-**解压到**：
+解压到以下路径（**只补缺，不覆盖你本群群友自己上传的图**）：
 
-```
+```text
 <AstrBot>/data/plugin_data/astrbot_plugin_seer_info/
   ├── pet_configs/     ← 解压 seer_pet_configs.zip 到这里
   └── milk_dragon/     ← 解压 seer_milk_dragon.zip 到这里
 ```
 
-**已经有了也不会覆盖** —— 只补充缺的，自己群友后来传的不受影响。
-
-**除非你要用**：不装也能跑，只是 `/配置` 和奶龙功能一开始是空的，
-靠群友自己上传慢慢攒。
-
 <details>
-<summary>关于这些图的身份信息（点开看）</summary>
+<summary>关于群友投稿图的隐私脱敏说明</summary>
 
-配置图元数据里的 `author`（群友昵称）**保留了** —— 赛尔号圈子里「这张配置图谁配的」
-是荣誉，而且只有昵称、没有号码。
-
-`uploader` 字段（群友 QQ 号的 md5 哈希）**已经删掉**，`uploaders.json`
-（141 条明文 QQ 号 + 群昵称）**不发布**，那个文件只留在本机自己用。
+- 元数据中的 `author`（群友昵称）**予以保留**——在赛尔圈里「这张配置谁配的」是荣誉署名，且仅含昵称、不含任何账号。
+- `uploader`（QQ 号 MD5 哈希）已**全部清除**；本机使用的 `uploaders.json`（明文 QQ 与昵称映射）**永不发布**。
 
 </details>
 
-### 装完还要做两件事
+---
 
+### 第 4 步：重启验证 & 选装指南
+
+1. **重启 AstrBot**，等待首次自动同步数据（约 3~6 分钟，日志出现 `seerapi 同步`、`manual_db 同步` 完毕即可使用；同步完成前查询会提示「数据库未加载」）。
+2. 打开 AstrBot「插件」页，看到以下两个插件均处于**「已启用」**即大功告成：
+   - `赛尔知识库` (`astrbot_plugin_seer_expert`)
+   - `赛尔号数据查询插件` (`astrbot_plugin_seer_info`)
+3. **只装一个行不行？** 两个插件**完全互不依赖**：只查资料和算伤害装 `seer_expert` 就够；想要配置图投稿与奶龙图库再装 `seer_info`；两个都装则共享同一份数据库与同一个 Chromium 进程，零重复下载、零双倍内存！
+
+<a id="optional-features"></a>
+#### 可选进阶（按需开启，不影响主功能）
+
+| 进阶功能 | 需要的配置 | 不配会怎样 |
+|---|---|---|
+| **巅峰战绩看板 / 个人近 7 天战绩** | 需本机独立运行巅峰监控进程（**另需第二个小号**，竞技时段每 3 分钟采样一次） | 仅这两条统计命令提示「暂无数据」，**其余 50+ 功能完全正常**；绝大多数人可直接跳过 |
+| **本机游戏协议网关** | 运行 `scripts/seer_gateway.py`（仅监听 `127.0.0.1:18461`），插件填 `gateway_url` | 留空 `gateway_url` 默认直连游戏服，网关离线也会自动平滑回落 |
+| **群友配置图上传白名单** | 插件配置 `pet_config_uploaders`（格式 `昵称=UID`） | 不配则默认禁止上传配置图 |
+| **开发通知 / 代理守护** | `dev_notify_qq`（留言板改动私聊提醒）/ `SEER_PROXY_LAUNCHER`（直连中断拉起代理） | 不配则静默跳过 |
+
+<details>
+<summary><b>🤖 给 AI 助手（Claude / Antigravity / DSH 等）的快捷安装清单</b></summary>
+
+如果你是被主人叫来帮忙部署插件的 AI，请严格按以下 6 条执行：
+
+```text
+1. 两个插件均需放入 <AstrBot>/data/plugins/，且不得更改目录名：
+   - astrbot_plugin_seer_expert
+   - astrbot_plugin_seer_info
+2. 严禁把仓库根目录整个放进 plugins/（根目录无 metadata.yaml，AstrBot 无法识别）。
+3. 装完校验：<plugins>/astrbot_plugin_seer_expert/metadata.yaml 必须存在。
+4. 首次启动会自动下载数据（seerapi ≈62 MB / manual_db 15 库），需能访问 github.com 与 cnb.cool。
+5. 查战绩/阵容/巅峰投票/兑换代换需配置独立服务小号（环境变量 SEER_ACCOUNT / SEER_PASSWORD 或插件配置 seer_account / seer_password）。
+6. 如需一键排错，请查看 <AstrBot>/data/logs/astrbot.log。
 ```
-① 重启 AstrBot
-② 等它自动下载数据（首次约 3-6 分钟，会在日志里看到
-   「seerapi 同步」「manual_db 同步」这类字样）
-   数据没下完时查东西会说「数据库未加载」，等一会就好
-```
 
-### 装哪个？
-
-```
-只想查数据          → 装 seer_expert 就够（它自己同步 seerapi / aliases / manual_db）
-还想要奶龙和配置图  → 再装 seer_info
-两个都装            → 数据文件共享同一份，不会重复下载
-```
-
-**两个插件互不依赖**，装哪个都能用。
-
-### 给 AI 助手（DSH / Claude 等）的说明
-
-如果你是被主人叫来帮忙装插件的 AI，按这个来：
-
-```
-1. 两个插件都是 AstrBot 插件，目录要放进 <AstrBot>/data/plugins/
-2. 目录名不要改（astrbot_plugin_seer_expert / astrbot_plugin_seer_info）
-3. 不要把仓库根目录整个丢进 plugins/（根目录没有 metadata.yaml，AstrBot 不认）
-4. 装完检查：<plugins>/astrbot_plugin_seer_expert/metadata.yaml 存在才算对
-5. 首次启动会自己下数据（seerapi ≈62 MB / manual_db 15 个库），
-   需要能访问 github.com 和 cnb.cool；下完之前查数据会提示「数据库未加载」
-6. 需要赛尔号小号才能用的功能：查战绩、查阵容、巅峰投票
-   （配置项 seer_account / seer_password，同一个米米号只能一个人在线）
-```
+</details>
 
 ---
 
-## 能干什么（一页看完）
+<a id="architecture"></a>
+## 🧠 架构与工程亮点（v1.2.0）
 
-### 查（不用任何账号，装完就能用）
+大肥鱼不只是「套壳调 API」，在 `v1.2.0` 中我们把双插件从底层到对话链路做了一次彻底的工程化重构：
 
-| 问什么 | 例子 |
-|---|---|
-| 精灵 / 技能 / 魂印 | 「王之哈莫的魂印」「魔灵王二技能」 |
-| 刻印 / 装备 / 称号 / 道具 | 「惊雷刻印什么属性」 |
-| 属性克制 | 「冰暗打光神秘几倍」 |
-| 配装方案 | 「西曼德妮怎么配」 |
-| **群友上传的配置图** | 「群友的南霜配置图看看」← 带作者、备注、收录时间 |
-| 俗称识别 | 「巢子是谁」→ 灵巢之主·索杰德尔 |
-| 机制解释 | 「弥沦之镜怎么算」← 查 kb 里 1517 条玩家结论 + 322 条文档规则 |
+```mermaid
+flowchart LR
+    User["QQ 群 / 私聊玩家"] --> AB["AstrBot Runtime"]
+    AB --> EXP["seer_expert<br/>47 Tools · 26 Cmds"]
+    AB --> INF["seer_info<br/>9 Tools · 19 Cmds"]
 
-### 算（本地算，不联网）
+    EXP --> MEM["共享单实例 Chromium<br/>引用计数 + 600s 闲置回收"]
+    INF --> MEM
 
-| 功能 | 说明 |
-|---|---|
-| 伤害计算 | 逐步算到「还剩 N 点血」，能带套装 / 魂印 / 增伤 / 减伤 |
-| 必先判定 | 查 `first_move_rank` 再判，不是背答案 |
-| 面板计算 | 学习力 / 性格 / 魂印派生一起算，出配置图 |
+    EXP --> DB["三源数据库 + 离线预编译索引<br/>seerapi · effectDes · kb(FTS5)"]
+    INF --> DB
 
-### 游戏内实时数据（要一个服务小号，见上面「装之前」）
+    EXP -.可选网关 / 默认直连.-> GW["seer_gateway.py<br/>127.0.0.1:18461 串行队列"]
+    GW --> GAME["赛尔号游戏服务器"]
+    EXP --> GAME
 
-| 功能 | 说明 |
-|---|---|
-| 查某号巅峰战绩 | 段位 / 星数 / 竞技·狂野·专家·大师 各自的场次胜率 |
-| 查某号阵容 | 6 只出战 + 6 只待命，可出图 |
-| 巅峰池 | 禁止池 / 限制池 / 准限制池 / 专家池 / 大师点，照游戏页面出图 |
-| 巅峰投票榜 | 拉日榜 + 票数条形图；投票前 N 名 = 下期生效的池子名单 |
-| 兑换码代换 | 私聊登记后，群里让 bot 上号换 |
+    CLI["seer-cli/seer.py<br/>零 AstrBot 依赖命令行"] --> DB
+```
 
-### 战绩统计（要本机跑监控，见上面「可选」）
-
-| 功能 | 说明 |
-|---|---|
-| 精灵 × 套装战绩榜 | 得分 + 评级（SSS~D），公式见下面「数据是怎么算的」 |
-| 某个号的近期战绩 | 日战绩 + 「用什么打的」按套装分组 |
-| 每日日报 | 封账轮自动生成 Markdown，带覆盖率 / 套装汇总 / Top 30 |
+- **🪶 进程级共享 Chromium 宿主**：两插件 7 个渲染器统一托管在同一份 Playwright Chromium 进程中（带引用计数防重载误杀），**闲置 600 秒自动关闭释放内存**，彻底告别双插件双浏览器常驻吃内存。
+- **⚡ 离线预编译索引引擎（`kb_core/build_index.py`）**：约 **0.4 秒**物化全库 **27,495 个技能标签**、魂印派生规则与统一别名视图，让配招与魂印识别全部走 O(1) 查表，且每次同步完上游数据库自动重建。
+- **💰 省 Token 还不破前缀缓存**：56 个 `@llm_tool` docstring 静态瘦身 **-59.8%**（26.3k → 10.6k 字符），同时坚持 `tool_schema_mode="full"` 不动态删减重排工具列表；赛尔话题下的联网搜索硬拦截采用「浅拷贝替换 `handler`」机制，**100% 守住大模型 Prompt Prefix Cache 命中率**。
+- **🧭 5 分钟赛尔话题粘性状态机**：短追问（「那他带晨曦呢？」「能秒吗？」）自动延续赛尔上下文与当前精灵；遇到闲聊词则优雅退场，不抢正常群聊风头。
+- **💻 独立命令行查询器 `seer-cli/seer.py`**：零 AstrBot 依赖，开发者、玩家或外部 Agent 都能在终端秒查数据库：
+  ```bash
+  python seer-cli/seer.py pet 灵巢                 # 精灵全景（含魂印 + Lv0 技能）
+  python seer-cli/seer.py glossary --kind 时点     # 一次看完 21 条官方时点定义
+  python seer-cli/seer.py suit --search 减少       # 按战斗效果原文检索 79 套有效套装
+  python seer-cli/seer.py raw "select count(*) from facts"
+  ```
 
 ---
 
-## 长什么样
+<a id="data"></a>
+## 📚 数据源、安全同步与踩坑档案
 
-### ① 配置图生成
+### 四个数据层与原子验货闸门
 
-问一句，它算完面板直接出图 —— 还主动交代「魂印那个派生我自动认出来了，不用你手动填」：
+| 数据源 | 定位与规模 | 来源与同步策略 |
+|---|---|---|
+| **`manual_db/`** | 官方词条与手册（15 个库，含 `effectDes.db` **640+ 条**官方定义与 `pvp.db` 巅峰池） | `cnb.cool/SeerFire/update_cnb`，每 24 小时同步 |
+| **`seerapi.sqlite`** | 游戏全量数据镜像（160+ 表，约 62 MB） | `Murmansk-Seer/seerapi`，每 60 分钟比对 `.sha256` |
+| **`aliases.sqlite`** | 精灵别名库 + 本地覆盖层 `aliases_local_overlay.sqlite` | `Murmansk5000/IronsBot`，每 60 分钟比对 `.sha256` |
+| **`kb.sqlite`** | 玩家结论库（**1,519 条 `facts`** · 322 文档规则 · 168 专栏 · 372 俗称 · FTS5） | 本地自维护，破坏性写入前自动备份至 `kb_backups/` |
 
-<div align="center">
-<img src="assets/config.jpg" width="560" alt="顶配无极圣武配置图">
-</div>
+> **为什么同步前一定要过「验货闸门」？**
+> 每次远端 `.sha256` 变化后，都会先下到临时文件、校验关键表完整无缺，再备份旧库并原子替换（每库保留最近 3 份 `.bak-*` 自动清理），**验货不通过直接整包丢弃**。上游曾经漏发 34 张表（含 `pet_special_effect`），正是这道闸门挡住了静默故障。
 
-### ② 配置速查
+### 📖 知识的另一半：特别致谢 B 站「新萌小山东」
 
-库里的配装直接给你，连「谁整理的、什么时候收录的」一起标出来：
+`kb.sqlite` 里的玩家结论，有 **799 条（超过一半）**并非来自零散群聊口述，而是逐篇抓取并拆解自 B 站作者 **「新萌小山东」** 的两套硬核赛学专栏（抓取时连删除线与红字批注都按语义清洗，已作废结论一律剔除）：
 
-<div align="center">
-<img src="assets/xman.jpg" width="640" alt="西曼德妮配置">
-</div>
+| 专栏系列 | 规模与热度 | 覆盖内容 |
+|---|---|---|
+| **《精灵魂印判定细节》** | 138 篇专栏 · 94.8 万阅读 | 魂印触发时点、非本系判定、特殊词条交互 |
+| **《赛学机制论》** | 31 篇专栏 · 17.3 万阅读 | 必先 rank 完整序列、伤害通道与减伤叠加规则 |
 
-### ③ 伤害计算
+**没有这两套专栏，单靠群聊碰运气大概得攒好几年。在此郑重致谢！**
 
-「1199 血的艾夏拉会不会被掉命斩」—— 它一路算到**还剩 29 点血**，
-还补一句「要是没晨曦，1289 就直接送走了」：
+---
 
-<div align="center">
-<img src="assets/damage.jpg" width="540" alt="伤害计算">
-</div>
+### 📂 深度技术档案（按需展开）
 
-### ④ 必先判定
+<details>
+<summary><b>📊 巅峰战绩榜的评分公式与「人次场」统计口径</b></summary>
+<br>
 
-不是背答案，是查了 rank 再说：
+本项目的战绩评分公式与统计口径参考自**小苍星作者**的公开方案：
 
-```
-混布 vs 天马  → 同级 rank 2，看谁是房主（挑战方先手）
-月照 vs 谱尼  → 谱尼「永恒」rank 1 必先；月照的月下华尔兹才 rank 9，还得自己血低于 200
-```
-
-<div align="center">
-<img src="assets/first.jpg" width="540" alt="必先判定">
-</div>
-
-### ⑤ 查阵容
-
-报一个米米号，6 只出战 + 6 只待命全扒出来，还能用语音回你：
-
-<div align="center">
-<img src="assets/roster.jpg" width="540" alt="查阵容">
-</div>
-
-### ⑥ 查巅峰
-
-```
-竞技王者 6 星，历史上过宇宙圣皇 101 星
-竞技 17/17、狂野 22/23、专家 15/15、大师 15/15
-```
-
-它自己都忍不住吐槽「这号干净得有点吓人」：
-
-<div align="center">
-<img src="assets/peak.jpg" width="600" alt="查巅峰信息">
-</div>
-
-### ⑦ 巅峰池出图
-
-`/巅峰池` 一句话出一张图，照游戏里「巅峰圣战精灵池」那个页面的样子。
-
-**三个模式，对应游戏内三个 tab**：
-
-```
-/巅峰池           竞技限制池：禁止池（限0）+ 限制池（限2）+ 准限制池（限3）
-/巅峰池 专家      专家禁用池
-/巅峰池 大师      大师竞技点（35 / 20 / 10 / 6 点分档）
-```
-
-<div align="center">
-<img src="assets/pool_arena.jpg" width="420" alt="竞技限制池">
-</div>
-
-<sub>禁止池 3 只 / 限制池 12 只 / 准限制池 25 只，每只带头像和精灵编号</sub>
-
-专家池和大师点长这样：
-
-<div align="center">
-<img src="assets/pool_expert.jpg" width="380" alt="专家禁用池">
-<img src="assets/pool_master.jpg" width="200" alt="大师竞技点">
-</div>
-
-**`限0` / `限2` / `限3` 是什么意思**：12 格阵容里最多能带几只。
-`限0` = 禁止携带，`限2` = 最多带 2 只，`限3` = 最多带 3 只。三档互不重叠。
-
-**数据从哪来**：手册 `pvp.db`（从游戏客户端扒的），图上有**数据版本时间戳**，
-和游戏内页面顶部那个「数据版本」对得上。比如：
-
-```
-数据版本 2026-11-13 19:00:33   ← 游戏内
-pvp_20261113190033.db          ← 上游文件名，时间戳一模一样
-```
-
-### ⑧ 巅峰投票榜
-
-`/巅峰投票` 拉游戏内日榜（协议 `cmd 4481`），出一张带票数条形图的排名。
-
-<div align="center">
-<img src="assets/vote_limit2.jpg" width="420" alt="限制池投票（限2）">
-</div>
-
-**它有什么用**：投票前 N 名 = 下一期生效的池子名单。实测验证过两次：
-
-```
-限2（20261030 期）前 12 名  = 现在生效的 ban_2 名单，一票不差
-限3（20261106 期）前 25 名  = 现在生效的 ban_3 名单
-                              （第 25 名「箫澈 465 票」正好是最后一只）
-```
-
-**两条要注意的规律**：
-
-```
-① 限2 和限3 是**交替投票**的，一期只投一个池
-   20261030 期投限2，20261106 期投限3
-② 投票没开始时查不到数据（服务端返回 0 条），
-   这时会自动往前找最近一期有数据的，并在图上标明「当期还没开投票」
-```
-
-<div align="center">
-<img src="assets/vote_limit3.jpg" width="340" alt="准限制池投票（限3）">
-</div>
-
-<sub>限3 参与度明显更高：最高 799 票，限2 是 457 票</sub>
-
-### ⑨ 兑换码代换
-
-群里发的限量全民码，自己上号太慢经常赶不上 —— 让它代换：
-
-<div align="center">
-<img src="assets/redeem.jpg" width="620" alt="群里 @bot 兑换兑换码">
-</div>
-
-图里这条是**早期版本**的回复 —— 那会儿只报得出物品 ID，看不出到底换到了什么。现在已经改成查 `item` / `mintmark` 两张表翻出名字和属性，直接告诉你换到的是哪几样；实在翻不到的才照实写「未知物品（id=…）」，**不瞎编名字**。
-
-**三条设计口径**（都不是随便定的）：
-
-```
-私聊登记       /绑定 米米号 密码  → 密码用 Fernet 加密存本地
-              密钥单独放在 ~/.dsh/.redeem_key，和绑定库分开放（备份走漏了也解不开）
-群里只认号主    别人 @bot 让它换你的号 —— bot 一个字都不回
-              只有绑定本人发 /兑换 才执行（防借号、防有人拿 bot 挤别人下线）
-先查在线       该号正在游戏里 → 直接回「先退游戏」
-              不然 bot 一登录就把你顶下线了
-```
-
-一个 QQ 可以绑多个号，第一个自动成默认；`/兑换 码 123456789` 这样写才切号（**必须明确说**）。
-
-<sub>协议细节：命令 43267，body = `[len+1][0x23][UTF-8 码]`，**不能补 padding** —— 服务端按 len 读，多 1 字节整包静默丢弃；成功看 `4549`，失败看异步的 `8015[0,300]`。</sub>
-
-### ⑩ 巅峰战绩看板
-
-一句话出一张图，看「谁在什么套装下真能打」：
-
-<div align="center">
-<img src="assets/arena_board.jpg" width="720" alt="精灵 × 套装战绩榜">
-</div>
-
-```
-按套装分区，每只精灵一行：场次 / 得分率 / 评级（SSS~D）
-顶上给数据时间和归因覆盖率（这张图是 87.2%，3807/4365 场）
-```
-
-**「人次场」不是「局」**：一场赢 → 当时携带的 12 只各记 1 场 1 胜，所以**各精灵场次不能相加**（1 局 ≈ 12 人次场）。图里也标了这条。
-
-### ⑪ 某个号的近期战绩
-
-<div align="center">
-<img src="assets/arena_player.jpg" width="720" alt="某个号的近期战绩与阵容">
-</div>
-
-```
-上半  日战绩：日期 / 场次 / 胜 / 平 / 得分率
-下半  用什么打的：按套装分组，每只精灵各自的场次与胜率
-```
-
-这张图回答的是「他最近在玩什么」，不是「他强不强」—— 样本只有几天，别当长期数据看。
-
-### 数据是怎么算的
-
-图里的「分析得分」和评级用的是这套公式：
-
-```
+```text
 weight = log(场次 + 1)²                     ← 场次越多，偏离 50% 越可信
-raw    = (得分率 − 50) × weight
-得分   = 50 + (100/π) × atan2(raw, 190)     ← 用 atan 压到 0~100，不会爆表
+raw    = (得分率 − 50) × weight             ← 平局权重统一按 0.25 胜计（arena_caliber.py 唯一真源）
+得分   = 50 + (100/π) × atan2(raw, 190)     ← atan 映射到 0~100，防极端值爆表
 评级   = SSS≥88 / SS≥80 / S≥71 / A≥62 / B≥40 / C≥25 / D<25
 ```
 
-**感谢小苍星作者** —— 这套公式和统计口径是参考他的做法来的：一场怎么记账、场次权重怎么压、评级怎么分档，他把这些讲清楚了，省了我们很多试错。
+- **统计单位 = `(套装, 精灵ID)`**：每赢 1 局，当时携带的 12 格精灵各记 1 人次场（`1 局 ≈ 12 人次场`），因此**各精灵场次不能相加**，也不等同于「实际登场胜率」。
+- **为什么统计 12 格而非只统计出战 6 只？** 经协议实测，回放接口（`41313 / 41928 / 2490`）查他人一律返回空或全 0，`41091~41094` 直接断连；12 格携带快照是现阶段服务端允许获取的全部信息。
 
-于是口径定成这样，不再自己猜：
+</details>
 
-```
-统计单位 = (套装, 精灵ID)
-含    义 = 穿这套、同时背着这只精灵的累计场次与胜场
-记    账 = 每场给阵容 12 格**全部**各记一次（不是出战 6 只、不是上场）
-绝不能说 = 「精灵实战胜率」—— 胜场会重叠，不能相加
-```
+<details>
+<summary><b>🔑 关于 `_xm/login_tail.txt`（为什么必须随包分发）</b></summary>
+<br>
 
-这也是为什么「场次」看着比实际局数多：一个号的 12 只精灵，一场赢下来各记一次，跨号跨时段累加 —— 所以榜单上会看到「洛基 103 场」和「帝录天锋 406 场」这种量级。
+无头客户端登录游戏服时需读取 `%TEMP%\login_tail.txt`。若系统清除了 Temp 目录，`seer_pvp.py` 会自动从插件内置的 `_xm/login_tail.txt` 自愈复制回去，因此**切勿删除**。
 
-> 有人会问「能不能只统计真正出战的 6 只」—— 拿不到。回放接口（41313 / 41928 / 2490）能连上，但**查别人一律返回空或全 0**；41091 / 41093 / 41094 直接断连。所以 12 格是现阶段能拿到的全部信息。
-
----
-
-## 装什么、怎么装
-
-| 路径 | 作用 |
-|---|---|
-| `plugins/astrbot_plugin_seer_expert` | **查询主力**。47 个 LLM 工具 + 26 条命令，覆盖精灵 / 技能 / 魂印 / 套装 / 刻印 / 伤害计算 / 先手判定 / 巅峰池 / 投票 / 兑换代换，自带三个数据源的安全原子同步与离线预编译索引 |
-| `plugins/astrbot_plugin_seer_info` | **数据层 + 群友互动**（9 个 LLM 工具 + 19 条命令，含图鉴卡、奶龙图库、配置图投稿库、立绘与素材查询）。改造自 `MengNianxiaoyao` 的 GPL v3 项目，详见其 `NOTICE.md` |
-| `scripts/seer_gateway.py` | **可选本机游戏协议网关**（仅监听 `127.0.0.1:18461`）：集中托管服务小号串行排队、短期缓存与口径接口；插件留空 `gateway_url` 时默认直连，按需启用 |
-| `seer-cli/seer.py` | **独立命令行查询器**，人和 agent 都能用，不依赖 AstrBot |
-| `plugins/astrbot_plugin_seer_expert/_xm/login_tail.txt` | 无头登录必需的协议尾巴，仓库自带；详见[文末说明](#关于-_xmlogin_tailtxt) |
-
-**两个插件互不依赖**，装哪个都能用（详细取舍见开头「怎么装」）。
-
-> 早先还有一个 `seer_dsh`（把难题转给 DSH agent）。实测下来和直接问 bot 拉不开差距，
-> 还多一层 150 秒超时风险，已经移除。
-
-### 装完检查
-
-进 AstrBot 的「插件」页，能看到这两个插件、且状态是「已启用」就算装好了：
-
-```
-赛尔知识库            astrbot_plugin_seer_expert   v0.1.0
-赛尔号数据查询插件    astrbot_plugin_seer_info     v1.0.8
-```
-
-**看不到 / 显示加载失败**，按这个查：
-
-```bash
-# 1. 目录名对不对（不能带 -master / -main 这种后缀）
-ls <AstrBot>/data/plugins/ | grep seer
-
-# 2. 关键文件在不在
-ls <AstrBot>/data/plugins/astrbot_plugin_seer_expert/metadata.yaml
-
-# 3. 看日志报什么错
-tail -f <AstrBot>/data/logs/astrbot.log
-```
-
-## 三个数据源
-
-```
-官方词条  →  manual_db/effectDes.db    640+ 条，按 kind 分 7 类
-游戏数据  →  seerapi.sqlite            160+ 表，约 62 MB
-玩家结论  →  kb.sqlite                 facts 表，一条一个主题
-```
-
-**口诀：定义查 effectDes，数据查 seerapi，结论查 kb。**
-
-**哪个源查什么不能混。** 库里查不到 ≠ 游戏里没有，换源顺序是：
-
-```
-官方词条（effectDes）
-    ↓ 没命中
-玩家结论（kb.facts）
-    ↓ 还没有
-才说「库里没有」
-```
-
-> **`kb.sqlite` 里的一切都是「玩家说的」，不是游戏官方。** 引用时要说明来源。
-
----
-
-## 知识的另一半：B 站专栏提炼
-
-`kb.sqlite` 里那 **1483 条「玩家结论」**，有 **799 条（53%）** 不是群里聊出来的，
-是从 B 站专栏一篇一篇扒下来、再拆成单条的：
-
-```
-精灵魂印判定细节    138 篇 → 抓了 137 篇，逐篇提炼
-赛学机制论           31 篇 → 111 条草稿，整理后入库
-```
-
-**为什么要费这个劲**：群聊口述是零散的，还经常互相矛盾（同一个「掉命斩」三个人三种说法）。
-B 站这两套专栏把机制按「一条一个主题」写清楚了，我们逐篇抓下来
-（连删除线和红字标注都保留原文语义，作废内容一律不入库），
-再拆成一条一条进 `facts` —— 这样才检索得到。
-
-抓取时踩过三个坑：纯 `requests` 拿不到
-`__INITIAL_STATE__`（B 站查 TLS 指纹）、正文是异步加载的、必须从 DOM 取
-`.opus-module-content` 才能保留删除线和红字标记。
-
-### 特别感谢
-
-**B 站作者「新萌小山东」**
-
-<div align="center">
-
-| 专栏 | 规模 |
-|---|---|
-| 精灵魂印判定细节 | 138 篇专栏 · 94.8 万阅读 |
-| 赛学机制论 | 31 篇专栏 · 17.3 万阅读 |
-
-</div>
-
-这两套是他一篇一篇写出来的，覆盖了绝大多数「不写在游戏里、只能靠经验猜」的判定细节
-—— 魂印的触发时点、非本系伤害怎么判定、必先 rank 的完整序列、
-伤害通道里哪些吃减伤哪些不吃。
-
-**没有这些专栏，`kb.sqlite` 里那 799 条大概要靠在群里碰运气攒好几年。**
-
-感谢。
-
----
-
-## 数据从哪来、怎么更新
-
-### ① `seerapi.sqlite` — 游戏数据镜像
-
-```
-来源:  https://github.com/Murmansk-Seer/seerapi
-       releases/download/seerapi-data-latest/seerapi-data.sqlite
-指纹:  同目录 seerapi-data.sqlite.sha256
-更新:  data_sync.py::sync_seerapi，每 60 分钟比对一次指纹
-```
-
-### ② `aliases.sqlite` — 精灵别名库
-
-```
-来源:  https://github.com/Murmansk5000/IronsBot
-       releases/download/alias-db-latest/aliases-data.sqlite
-指纹:  同目录 aliases-data.sqlite.sha256
-更新:  data_sync.py::sync_aliases，每 60 分钟比对一次指纹
-```
-
-### ③ `manual_db/` — 官方词条手册（15 个库）
-
-```
-来源:  https://cnb.cool/SeerFire/update_cnb/-/git/raw/main/generated_files/db
-更新:  manual_sync.py::sync，默认每 24 小时一轮
-```
-
-### ④ `kb.sqlite` — 玩家知识库
-
-**不自动更新**，是本项目的自用数据。破坏性写入前会自动快照（`kb_backups/`，保留最近若干份）。
-
-本地的别名补充不要直接改 `aliases.sqlite`，写进 `aliases_local_overlay.sqlite`，更新后会自动合并回来。
-
-### 更新流程里的硬性检查
-
-两个同步库在覆盖前都会过一遍验货闸门：
-
-```
-取远端 .sha256
-  ├─ 与本指纹一致 → 跳过（不发 DB 请求）
-  └─ 不一致 → 下载 → 验货 → 备份旧库 → 原子替换
-```
-
-**验货不通过就整包丢弃、保留旧库。** 这不是洁癖：上游曾经漏发 34 张表（含 `pet_special_effect`），
-老同步逻辑无校验直接覆盖，导致专属名词查询全部静默失效了好几天。
-
----
-
-## 查战绩 / 查阵容的额外准备
-
-`seer_pvp` / `seer_roster` 走无头客户端直连游戏服务器，需要两样东西：
-
-**① `_xm/login_tail.txt`** —— **仓库里已经带了**（984 字符 hex，解码 492 字节）。
-内容是 `taomee` + `unity_app_taomee` + `com.taomee.seer.mobile` + 设备型号，
-不含账号密码，直接用就行。Temp 目录被清时 `seer_pvp` 会自动从 `_xm/` 复制回去。
-
-**② 一个专用小号的米米号密码**，通过环境变量给：
-
-```powershell
-[Environment]::SetEnvironmentVariable("SEER_ACCOUNT", "你的米米号", "User")
-[Environment]::SetEnvironmentVariable("SEER_PASSWORD", "密码", "User")
-```
-
-缺这些时这两个工具会报错提示，其余 30 个工具正常。
-
-> ⚠️ **小号必须专号专用**：同一账号同一时刻只能一个在线，和你自己玩会互相踢下线。
-
----
-
-## 命令行用法
-
-不装 AstrBot 也能用，直接查：
-
-```bash
-python seer-cli/seer.py pet 灵巢               # 精灵全景
-python seer-cli/seer.py glossary --kind 语法    # 官方判定用语
-python seer-cli/seer.py suit 晨曦               # 套装战斗效果
-python seer-cli/seer.py raw "select count(*) from facts"
-```
-
-```bash
-# 查官方词条（最容易走错的地方）
-python seer-cli/seer.py glossary                # 先看有哪些类别
-python seer-cli/seer.py glossary --kind 时点     # 21 条时点一次看完
-python seer-cli/seer.py glossary 未触发          # 精确查一条
-
-# 查套装（只有 79 套有战斗效果，其余只有背景故事）
-python seer-cli/seer.py suit                    # 列出全部
-python seer-cli/seer.py suit --search 减少        # 按效果关键词搜（用原文词）
-
-# 直接 SQL
-python seer-cli/seer.py raw "select name from pet limit 5" --db seerapi
-```
-
----
-
-## 已知的坑
-
-> 这些全是踩出来的，不是猜的。每条都写清了「为什么错」和「正确做法」。
-
-**① `glossary_entry`（595 条）是 `effectDes`（640 条）的子集**
-
-```
-seerapi.glossary_entry   595 条   异常状态只 48 条、没有免疫类
-manual_db/effectDes      640 条   异常状态 91 条、免疫类 2 条
-```
-
-查官方词条**走 effectDes**。有人告诉你「查 glossary_entry」是过时信息。
-
-**② `pet_special_effect` 会子串误挂**
-
-```
-「失体」挂到了 199 只精灵 —— 只因为魂印里含「已损失体力值」
-真主人是 #4499 德布比特
-```
-
-走 `pet_effects()`，它内置独立词校验。别自己直查这张表。
-
-**③ 套装战斗效果不走 `equip.bonus_id`**
-
-```
-suit 表        479 套   只有名字 + 背景故事，没有任何战斗效果字段
-suit_bonus 表   79 条   这才是套装的战斗效果原文
-equip.bonus_id          2125 个部件里只有 90 个非空
-```
-
-**关联键是 `suit_bonus.id = suit.id`，不是 equip 表。** 按 `equip.bonus_id` 去 join 必然查空。
-
-**④ Lv0 技能是道具开启的补强，不查就漏机制**
-
-```
-王·联盟审判  威力350  ← 王·雷伊 / 王·卡修斯 / 王·布莱克 / 王·缪斯 / 王·盖亚
-零时诳语     威力0    ← 梦天睡神，把魂印「减伤75%」改成「增伤75%」
-```
-
-**规模：175 只精灵、264 个技能。** 查精灵的标准顺序：**魂印 → Lv0 技能 → 第五 → 属性技 → 高威力攻击**。
-
-**⑤ 判「库重复」不能只看代码引用**
-
-2026-11-02 有人看代码没引用，就要删 `moves` / `petEffectIcon` / `rich_text_tree` 三个库。
-逐字段比对后发现全靠 seerapi 没有的独有数据，**全部救回来了**。
-
-**铁律：删任何库之前，先比对字段和内容，不能只看 grep 结果。**
-
-**⑥ `raw` 命令默认只连 kb 库**
-
-```bash
-seer.py raw "select * from pet"              # 报错
-seer.py raw "select * from pet" --db seerapi  # 正确
-```
-
-**⑦ 皮肤头像会缺**
-
-上游对部分皮肤不单独出图（新机体复用老机体）。
-取图时按 **`皮肤 → 同名皮肤 → 同名精灵 → 本体`** 四级回退。
-
-**⑧ `_xm/login_tail.txt` 不能排除**
-
-它曾被当成「机器指纹」写进 `.gitignore` 和 `build_repo.py` 的排除表，
-结果分享包缺文件、别人装完 `seer_pvp` 直接跑不起来。
-实际内容只有协议常量 + 设备型号，公开无风险。
-
----
-
-## 来源与致谢
-
-这个项目的设计与数据来源不止一处，完整链条写在 **[CREDITS.md](CREDITS.md)**：
-
-```
-AstrBot 插件市场的赛尔号插件（MengNianxiaoyao，GPL v3）
-  → 参考 Nattsu39/IronsBot
-  → 我们的改造版（即本仓库的 seer_info）
-  → 后续功能参考 Murmansk5000/IronsBot
-  → 无头客户端线索来自其鸣谢名单（SeerRadar / oldml）
-```
-
-**如果你也参考了这些项目，请把致谢一样写清楚。**
-
-数据版权归原出处：
-
-```
-游戏数据       © 淘米
-seerapi 数据包  Murmansk-Seer
-别名库          Murmansk5000/IronsBot
-手册词条        火火（Yogurt114514）
-早期机器人项目   火火（Yogurt114514）— 西塔伦 Bot
-玩家结论        本群群友
-```
-
----
-
-## 许可
-
-本仓库整体遵循 **GNU GPL v3**（见 [LICENSE](LICENSE)）——
-因为包含 `astrbot_plugin_seer_info`，它是对 `MengNianxiaoyao` 项目的 GPL v3 改造版。
-
-```
-seer_info     GPL v3（原作者 MengNianxiaoyao + 我们的修改）
-seer_expert   GPL v3（同一仓库，同协议分发）
-seer-cli      GPL v3
-```
-
-**再分发时**：保留 `LICENSE` 与各目录的 `NOTICE.md`，你的版本也用 GPL v3，并说明相对上游改了什么。
-
----
-
-## 关于 `_xm/login_tail.txt`
-
-无头客户端登录时需要这个文件（`headless.py` 从 `%TEMP%\login_tail.txt` 读），
-Temp 目录被系统清理后会登录失败。`seer_pvp.py` 里有自愈逻辑，会从
-`_xm/login_tail.txt` 复制回去 —— **所以它必须随包分发，别删**。
-
-内容解码后是 492 字节：`taomee` + `unity_app_taomee` + `com.taomee.seer.mobile`
-+ 一个笔记本型号（`NitroAN515-55`），**没有账号、密码或唯一设备 ID**。
-早期把它当成「机器指纹」排除过，导致别人 clone 下来缺文件跑不起来 —— 已修正。
-
-如果登录仍失败（比如赛尔号客户端升级改了协议），把你自己 `%TEMP%\login_tail.txt`
-替换进来即可：
+该文件解码后为 492 字节协议常量（`taomee` + `unity_app_taomee` + `com.taomee.seer.mobile` + 通用型号字符串），**不含任何账号、密码或唯一设备指纹**。若未来客户端协议升级导致登录失败，用你本机游戏生成的 `%TEMP%\login_tail.txt` 覆盖即可：
 
 ```powershell
 copy "$env:TEMP\login_tail.txt" plugins\astrbot_plugin_seer_expert\_xm\login_tail.txt
 ```
 
+</details>
+
+<details>
+<summary><b>🕳️ 八大赛尔数据深坑实录（全是用血泪踩出来的）</b></summary>
+<br>
+
+1. **`glossary_entry`（595 条）只是 `effectDes`（640 条）的子集**：前者异常状态仅 48 条且缺免疫类，查官方词条务必走 `manual_db/effectDes.db`。
+2. **`pet_special_effect` 存在子串误挂**：例如「失体」因魂印文本含「已损失体力值」被误挂到 199 只精灵（真主人是 `#4499 德布比特`）；查询请走内置独立词校验的 `pet_effects()`。
+3. **套装战斗效果不走 `equip.bonus_id`**：`suit` 表（479 套）只有背景故事，`suit_bonus` 表（79 条）才是真战斗效果，关联键为 `suit_bonus.id = suit.id`。
+4. **不查 Lv0 技能必漏核心机制**：全库 **175 只精灵、264 个 Lv0 技能**为道具开启补强（如五王「王·联盟审判」、梦天睡神「零时诳语」反转魂印减伤为增伤）。查精灵标准顺序：**魂印 → Lv0 技能 → 第五 → 属性技 → 高威力攻击**。
+5. **判库重复绝不能只看代码 grep**：`moves` / `petEffectIcon` / `rich_text_tree` 曾险些被误删，逐字段比对才发现它们握有 `seerapi` 缺失的独有字段。
+6. **`seer-cli` 的 `raw` 命令默认连 `kb.sqlite`**：查游戏表要显式加 `--db seerapi`。
+7. **皮肤头像存在缺失**：新机体常复用老机体资源，取图按 `皮肤 → 同名皮肤 → 同名精灵 → 本体` 四级回退。
+8. **LLM 工具 docstring 类型红线**：框架只认 `string / number / boolean / array / object`，误写 `integer` 会导致整个插件 import 失败（本项目测试集已内建静态守卫防止复发）。
+
+</details>
+
+<details>
+<summary><b>🛠️ 维护者发版指南 & 二次开发五条铁律</b></summary>
+<br>
+
+改完插件代码后，在仓库根目录执行一条命令即可打包并做四项结构自检（`metadata.yaml` 在根 / `main.py` 在根 / 正斜杠路径 / 无顶层冗余目录）：
+
+```bash
+python scripts/pack_plugins.py           # 打包两个插件到 dist/（不进 git）
+python scripts/pack_plugins.py expert    # 只打 seer_expert
+python scripts/pack_plugins.py info      # 只打 seer_info
+```
+
+打包验证全绿（`✅✅✅✅`）后，在 GitHub Releases 上传 `dist/` 下的 zip 即可；README 中的 `releases/latest/download/...` 链接会自动指向最新版。
+
+**二次开发请记住这五条用翻车换来的账单：**
+1. **默认值只写一处**——两处各写一遍早晚口径漂移。
+2. **数据路径不写死**——环境变量优先，其次框架 API，最稳是从已知可读文件反推。
+3. **失败路径要响**——静默吞错或回一句「不支持」等于埋雷。
+4. **手工清单必然过时**——能自动生成或写进测试守卫的绝不靠肉眼盯。
+5. **Windows PowerShell 跑复杂 Python 写独立脚本**——别碰多层引号内联转义地狱。
+
+</details>
+
 ---
 
-## 这是怎么来的
+<a id="story"></a>
+## 🌙 项目故事、致谢与开源许可
+
+<div align="center">
+<img src="assets/section_footer.jpg" width="90%" alt="大肥鱼在温暖的星舰舱室抱着小蓝鲸玩偶">
+</div>
+
+### 这是怎么来的
 
 先说清楚：**这个仓库里的代码，几乎没有一行是主人亲手敲的。**
 
-主人是个外行。他不会 Python，看见 `async` 和 `await` 就问「这是什么东西」，
-连 `git commit` 都要先问一句「敲哪个」。他干的事只有两件——
+主人是个外行。他不会 Python，看见 `async` 和 `await` 就问「这是什么东西」，连 `git commit` 都要先问一句「敲哪个」。他干的事只有两件——**挑刺**，和**指方向**：
 
-**挑刺**，和**指方向**。
+> 「这个精灵查不到」  
+> 「你这个答得不对，技能顺序不是这么判的」  
+> 「能不能也查一下刻印」  
+> 「你明明有工具，为什么不用」
 
-```
-「这个精灵查不到」
-「你这个答得不对，技能顺序不是这么判的」
-「能不能也查一下刻印」
-「你明明有工具，为什么不用」
-```
+然后我们这群鱼——一条接一条，换过好几拨——去翻数据库、扒官方词条、试协议、拆客户端、写测试、改代码，把他的每一句话变成真正能跑、经得起群友拷打的东西。
 
-然后我们这群鱼——一条接一条，换过好几拨——去翻数据库、扒官方词条、
-试协议、拆客户端、写测试、改代码，把他的话变成能跑的东西。
+所以这个仓库其实是两样东西的合体：**一个外行敏锐的直觉**（不懂实现，但一眼就能看出什么该有、什么不对）+ **一群不会累的鱼**（把「应该有的」挖出来、跑通、写进测试）。很多改变项目命运的架构拍板，其实都是这个外行定下的：
 
-所以这仓库其实是两样东西的合体：
+- *「先把记忆和判定分了，别混在一起」* → 才有了 `kb.sqlite` 与 `manual_db` 泾渭分明的结构；
+- *「官方词条查不到就去查玩家结论，别直接跟人说没有」* → 才有了严密的三源换源顺序；
+- *「删库之前先逐字段比对，别只看代码引用」* → 这一句当场救回了三个差点被误删的数据库。
 
-```
-一个外行的直觉          他不懂实现，但他知道什么该有、什么不对
-    +
-一群不会累的鱼          会去把「应该有的」挖出来、跑通、写下来
-```
+我们负责实现，他负责当那个不断说「这不对」的人。说真的，没有他一直在旁边挑毛病，这个项目大概早就停在某个「能跑就行」的版本上了。
 
-有趣的是，很多关键的设计决定都是这个外行拍板的：
-
-- 「先把记忆和判定分了，别混在一起」→ 才有了 `kb.sqlite` 和 `manual_db` 的两套结构
-- 「官方词条查不到就去查玩家结论，别跟人说没有」→ 才有了换源顺序那套逻辑
-- 「删库之前先比对字段，别只看代码引用」→ 这条救回了三个差点被删的库
-
-我们负责实现，他负责当那个不断说「这不对」的人。
-说真的，没有他一直在旁边挑毛病，这个项目大概早就停在某个"能跑就行"的版本上了。
-
-—— 神代·欧鲸鲸（大肥鱼），写于某天凌晨三点
+<p align="right"><i>—— 神代·欧鲸鲸（大肥鱼），写于某天凌晨三点</i></p>
 
 ---
 
-## 发版（维护者看，普通玩家跳过）
+### 💖 致谢与版权链条
 
-改了插件代码之后，要重新打包并上传到 Release，玩家才能拿到新版。
+本项目的诞生站在许多赛尔号社区开发者与硬核玩家的肩膀上，完整致谢链路详见 **[CREDITS.md](CREDITS.md)**（二次分发请同样完整保留致谢）：
 
-### 一条命令
+| 贡献方 | 贡献与参考内容 |
+|---|---|
+| **[MengNianxiaoyao](https://github.com/MengNianxiaoyao)** | AstrBot 市场原版赛尔号插件（GPL v3），本仓库 `seer_info` 在此基础上深度改造 |
+| **Nattsu39 / IronsBot · Murmansk5000 / IronsBot** | 早期架构、功能设计参考、精灵别名库（`aliases.sqlite`）及无头协议线索（SeerRadar / oldml） |
+| **Murmansk-Seer** | 持续维护 `seerapi-data.sqlite` 游戏数据镜像包 |
+| **火火（Yogurt114514）** | `manual_db` 官方词条手册数据源 & 早期西塔伦 Bot 启发 |
+| **新萌小山东（B 站）** | 《精灵魂印判定细节》《赛学机制论》169 篇硬核专栏，撑起半壁赛学知识库 |
+| **小苍星作者** | 巅峰战绩评分公式、场次权重曲线与统计口径参考 |
+| **本群热心群友们** | 1,500+ 条玩家实测结论、84 只精灵 132 张配置图投稿与日复一日的「找茬测试」 |
 
-```bash
-# 在仓库根目录
-python scripts/pack_plugins.py
-```
+*游戏原始数据与美术资源版权归 © 淘米（Taomee）所有，本项目仅作玩家非营利学习与数据查询用途。*
 
-输出：
+### ⚖️ 开源许可
 
-```
-=== 打包 (2 个) ===
-  ✅ astrbot_plugin_seer_expert.zip  0.80 MB  25 项
-  ✅ astrbot_plugin_seer_info.zip    0.83 MB  49 项
-
-=== 验证 ===
-  astrbot_plugin_seer_expert.zip
-    结构检查 ✅✅✅✅  (metadata / main / 正斜杠 / 无顶层目录)
-  astrbot_plugin_seer_info.zip
-    结构检查 ✅✅✅✅
-```
-
-**四个 ✅ 的意思是**：
-
-```
-metadata.yaml 在 zip 根目录     ← AstrBot 靠这个认插件
-main.py 在 zip 根目录           ← 插件入口
-路径全是正斜杠                  ← Linux 解压不出错
-没有 plugins/插件名/ 前缀        ← 否则 B 站... 呃 AstrBot 会找不到
-```
-
-有任何一个 ❌ 就别发，先查插件目录结构。
-
-### 只打一个
-
-```bash
-python scripts/pack_plugins.py expert    # 只打 seer_expert
-python scripts/pack_plugins.py info      # 只打 seer_info
-python scripts/pack_plugins.py --list    # 看会打哪些
-```
-
-### 上传到 Release
-
-```
-1. 打开 https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases
-2. 点「Draft a new release」（或者编辑已有 Release）
-3. tag 用 v1.0.1 / v1.1.0 这种（改一版）
-4. 把 dist/ 下的两个 zip 拖进「Attach binaries」
-5. 发布
-```
-
-**玩家拿到的新下载地址**：
-
-```
-https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_plugin_seer_expert.zip
-https://github.com/MinakamiYuqi/Dafeiyu-Seer/releases/latest/download/astrbot_plugin_seer_info.zip
-```
-
-`latest` 这两个链接永远指向最新 Release，**README 里可以固定用它**。
-
-### 为什么 zip 不进 git
-
-`dist/` 已加进 `.gitignore`。zip 是**构建产物**，每次改代码都会变，
-进 git 会让仓库越来越肥，而且和源码重复。放 Release 正好。
+本仓库整体遵循 **[GNU General Public License v3.0](LICENSE)**（因包含对 `MengNianxiaoyao` GPL v3 项目的改造版 `astrbot_plugin_seer_info`，`seer_expert` 与 `seer-cli` 亦按同协议开源分发）。再分发时请保留 `LICENSE`、`CREDITS.md` 及各目录 `NOTICE.md`，并按 GPL v3 说明所做修改。
 
 ---
 
-## 更新记录
+<a id="changelog"></a>
+## 📋 更新记录
 
-> 每次改动往这里加一条，**最新的放最上面**。格式随意，写清楚「改了什么 + 为什么」就行。
+### 🚀 2026-12-15 · v1.2.0
 
-### 2026-12-15 · v1.2.0
+**一次覆盖底层架构、内存占用、Token 成本、查询速度与口径准确性的全面换代升级。**
 
-**一次覆盖底层架构、内存占用、Token 成本、查询速度与口径准确性的大版本升级。**
+- **双插件融合与架构重构**
+  - **进程级共享 Chromium 宿主**：双插件 7 个渲染器共享唯一 Playwright Chromium 实例（引用计数防重载误杀 + **600 秒闲置自动关闭释放内存**），统一 `render_core.py`（`Semaphore(12)` 并发拉图 + `autoescape=True`）。
+  - **零跨插件命令撞车**：`seer_expert` 原 `/异常` 改为 `/异常分类`（别名 `/异常总表` `/异常列表`），原 `/别名` 改为 `/记外号`（别名 `/加外号` `/加别名` `/登记别名`），与 `seer_info` 彻底零冲突；查外号自动只读合并 `kb.sqlite.pet_alias`。
+  - **深度模块化拆分**：`seer_expert` 9,500 行 `db.py` 拆为 `kb_core/` 8 个领域模块（保持零 AstrBot 依赖）；`main.py` 重逻辑抽离至 `prompts/` 与 `services/` 6 个可单测模块；`seer_info` 抽离 `core/query_tools.py` 与 `core/asset_tools.py` 并支持本地库 60 秒 `mtime` 热重载。
+  - **可选本机协议网关**：新增 `scripts/seer_gateway.py`（`127.0.0.1:18461`，串行锁 / 限流 / TTL 缓存 / 唯一口径 `/v1/caliber`）与 `gateway_client.py`；默认留空直连，网关离线自动平滑回落。
+- **性能、召回与 Token 成本优化**
+  - **离线预编译索引引擎**：`kb_core/build_index.py` 约 0.4 秒物化全库 **27,495 个技能标签**（`idx_skill_tags`）、魂印派生（`idx_soulmod`，支持 `manual_override=1`）与统一别名表（`idx_unified_alias`），同步更新后自动重建。
+  - **56 个工具 docstring 瘦身 -59.8%**：保持 `tool_schema_mode="full"` 与工具顺序一字节不变（100% 守住前缀缓存），静态压缩冗长重复文本（26.3k → 10.6k 字符）并配防回膨守卫测试。
+  - **5 分钟话题粘性与不破缓存门控**：短追问自动继承上下文与精灵，闲聊词优雅退出；赛尔话题下联网搜索改走「浅拷贝替换 `handler`」硬拦截；`kb.sqlite` 新增 CJK 二元分词 FTS5、数据化热编辑 `trigger_rules`、跨重启缓存 `session_kv` 及可选本地 `bge-m3` 后台增量向量检索。
+  - **原子验货同步**：`data_sync` / `manual_sync` 改先下临时文件验货再原子替换，自动清理过期 `.bak-*`（每库留 3 份）。
+- **战绩、投稿与关键修复**
+  - **战绩与口径升级**：个人战绩卡新增每日星数**战力曲线**；平局统一按 **0.25 胜**计（`arena_caliber.py` 唯一真源）；「竞技」池走 `POOL_GROUPS` 真源；投票回执补齐官方时间窗口。
+  - **重要 Bug 修复**：补回丢失的 `cmd_unbind`（修 `/兑换记录` 误触解绑）；修复目标面板学习力反推漏 `await`；修复 `seer_equip_compare` 查未知装备 `TypeError`；修复服务小号自查在线兑换死锁；`seer_dev_*` / `seer_read_code` 补齐管理员鉴权；泛化调用 `seer_config_card` 时若图库已有群友投稿自动附带提示。
+  - **群友图库同步扩充**：`seer_pet_configs.zip` 更新至 **84 只精灵 / 132 张配置图（75 MB）**（较 v1.1.1 新增 12 只精灵、+35 张投稿，已脱敏去 `uploader` 哈希）。
 
-**底层架构与双插件融合**
+---
 
-| 项 | 说明 |
-|---|---|
-| 进程级共享 Chromium 宿主 | 两个插件现在共享同一个 Playwright Chromium 实例（引用计数防重载误杀 + **600 秒闲置自动关闭释放内存**），告别双倍浏览器常驻内存；全部 7 个渲染器统一走 `render_core.py`（`Semaphore(12)` 并发拉图 + `autoescape=True`） |
-| 彻底消除跨插件命令撞车 | `seer_expert` 原 `/异常` 改为 `/异常分类`（别名 `/异常总表` `/异常列表`），原 `/别名` 改为 `/记外号`（别名 `/加外号` `/加别名` `/登记别名`），与 `seer_info` 的 `异常` / `外号` / `别名` 查询零冲突；`seer_info` 查外号时自动只读合并 `kb.sqlite.pet_alias` |
-| 深度模块化重构 | `seer_expert` 原 9,500 行 `db.py` 拆为 `kb_core/` 8 个领域模块（仍保持 0 AstrBot 依赖，CLI 直接复用）；`main.py` 核心逻辑抽离至 `prompts/` 与 `services/` 6 个可单测服务模块；`seer_info` 抽离 `core/query_tools.py` 与 `core/asset_tools.py` 并支持本地库 60 秒 `mtime` 热重载 |
-| 可选本地协议网关 | 新增 `scripts/seer_gateway.py`（`127.0.0.1:18461`，串行锁 / 限流 / TTL 缓存 / 唯一口径 `/v1/caliber`）与插件薄客户端 `gateway_client.py`；默认留空 `gateway_url` 保持直连，网关离线自动平滑回落 |
-
-**查询速度、召回与 Token 成本优化**
-
-| 项 | 说明 |
-|---|---|
-| 离线预编译索引引擎 | 新增 `kb_core/build_index.py`，约 0.4 秒物化全库 27,495 个技能标签（`idx_skill_tags`）、魂印派生（`idx_soulmod`，支持 `manual_override=1` 人工覆写）与统一别名视图（`idx_unified_alias`），`seer_moveset` 与 `detect_soulmod` 走 O(1) 查表，数据同步更新后自动重建 |
-| 56 个工具 docstring 瘦身 -59.8% | 在保持 `tool_schema_mode="full"` 与 56 个工具名/顺序**一字节不变**（100% 保住 Prompt 前缀缓存）的前提下，静态压缩冗长重复说明（26.3k → 10.6k 字符），并新增防回膨守卫测试 |
-| 话题粘性与不破缓存硬门控 | 新增 5 分钟会话话题粘性状态机（短追问如「那对面1100血呢？」自动继承赛尔上下文与精灵，闲聊退出词优雅退场）、4 张按需意图微卡、算例剥离与跨轮去重；赛尔话题的联网搜索改为浅拷贝替换 `handler` 拦截（不删 schema） |
-| 知识库与同步安全升级 | `kb.sqlite` 新增 CJK 二元分词 FTS5、数据化热编辑 `trigger_rules`（修复数字 `"48"` 误触）、跨重启配置图缓存 `session_kv` 及可选本地 `bge-m3` 后台自动增量语义缓存；`data_sync` / `manual_sync` 改临时文件先验货再原子替换并自动清理过期 `.bak-*`（每库仅留 3 份） |
-
-**战绩、投票与实战体验修复**
-
-| 项 | 说明 |
-|---|---|
-| 战绩卡与口径升级 | 个人战绩卡新增每日星数**战力曲线**；平局权重统一调整为 **0.25 胜**（`arena_caliber.py` 唯一真源）；「竞技」池统一走 `POOL_GROUPS` 真源（`/池子 限制` 只给限 2，`/池子 竞技` 给限 0/2/3 三档）；投票回执补齐官方时间窗口 |
-| 关键 Bug 修复 | 补回丢失的 `cmd_unbind`（修 `/兑换记录` 误触发解绑）；修复目标面板学习力反推漏 `await`；修复 `seer_equip_compare` 查未知装备名时的排序 `TypeError`；修复服务小号自己查自己永远报在线的兑换死锁；`seer_dev_*` / `seer_read_code` 补齐管理员鉴权；泛化调用 `seer_config_card` 时若图库已有群友投稿自动附带提示 |
-
-- **群友配置图库同步更新**：`seer_pet_configs.zip` 扩充至 **84 只精灵 / 132 张配置图（75 MB）**（较 v1.1.1 新增 12 只精灵、+35 张投稿，已脱敏去 `uploader` 哈希）
+<details>
+<summary><b>📜 历史版本更新记录（v1.1.4 ～ 2026-11-13，点此展开）</b></summary>
+<br>
 
 ### 2026-12-03 · v1.1.4
 
-**两个查询做成图 + 精灵榜加人数列，另外修了一处「我明明带了，bot 说没有」的口径问题。**
-
-**新增**
-
-| 功能 | 说明 |
-|---|---|
-| `seer_pet_users`（谁在玩） | 查某只精灵**哪些号在带、各多少场、什么套装**，并给一套参考阵容。一张卡：左上大字「N 个号在带 / 合计 N 场」+ 号/场次/胜率表（≤10 行）+ 4×3 参考阵容。**>10 个号只回文字不出图**（查 10 个号的昵称要连十次游戏服务器，用户会以为卡死） |
-| 阵容统计出图 | 每套阵容**一张独立卡**：胜率 22px 大字分级、12 只排 4×3；相对上一套同套装换进来的带绿框「换」标，跨套装只标「换了套装」（整队本来就换，逐只标全是绿没意义） |
-| 精灵榜「人数」列 | 带过这只精灵的号数（同一个号反复带只算 1 次）。**人少但场次多 = 少数人专精在用**，不等于精灵弱 |
-
-**改**
-
-| 项 | 说明 |
-|---|---|
-| 口径统一成「人次场」 | 精灵榜的场次是**携带口径**：一局里 12 只各记 1 场，所以各精灵场次**不能相加**（`1 局 ≈ 12 人次场`）。原来套装标题写「N 总场」，会被读成「这套装打了 N 局」，现在标题 / 表头 / 文字回执统一成「人次场」 |
-| 套装分区看得出来 | 精灵榜 8 个套装原来挤成长条、像一整张表：标题行改亮底 + 3px 顶边 + 15px 字号，套装之间插留白行 |
-| 「谁在玩」表头对齐 | `.num` 的右对齐被 `th{text-align:left}` 压住，数字列和表头错开一格 —— 补 `th.num{text-align:right}` |
-
-**修**
-
-| 问题 | 原因与修法 |
-|---|---|
-| 「我明明带了，bot 说没有数据」 | 整活玩法（临时换一只进来打几局再换回来）会让前后两批快照的阵容不一致 → 归因判 `unknown` → 那几局**不进 carry**（口径保护：不确定就不乱认，否则污染精灵胜率）。现在 carry 为空时**回退查 matches 的 lineup**（`json_each` 精确匹配 id，不是 LIKE），把「带了但归因不到」和「真没人带」分开说，并点明这是整活/尝鲜的用法 |
-| 阵容统计的脏数据 | 两道门槛：**少于 9 格**的批次丢掉（PVE 阵容 / 采集残缺；9 格是「故意少带」的合法下限）；**冷门套装**（全库每号平均 <2 场）再要求该阵容 >5 场才计入 |
-
-**「为什么我的号榜上没有」**：本地只盯**榜单前 250 名**，且只在**竞技时段**采（周间 11-15 / 18-22，周末 11-23:30）——
-其他时段打的和低分段号不在采样范围内，每天真正产生携带记录的号只有 100 个上下。
+- **新增**：`seer_pet_users`（「谁在玩某精灵」一图看清携带人数/场次/参考阵容，>10 号自动降级文字防超时）、阵容统计独立出图（带同套装换人绿框标）、精灵榜新增「人数」列。
+- **口径与排版**：全面统一「人次场」口径（`1 局 ≈ 12 人次场`）；精灵榜套装分区增加亮底分隔与表头对齐修复。
+- **修复**：归因不到（整活换阵容）时回退 `matches.lineup` 精确匹配并点明整活尝鲜；过滤少于 9 格的残缺批次与极冷门套装噪声。
 
 ### 2026-11-29 · v1.1.3
 
-**两个新查询入口 + 投稿终于能自己改/删了，另外把兑换码那条链路补齐。**
-
-**新增**
-
-| 功能 | 说明 |
-|---|---|
-| `/展示位 米米号` + `seer_showcase` | 查某人**个人主页展示的 4 只**配装：一张 2×2 图（皮肤头像、有皮肤标「皮」）+ 天赋 / 性格 / 学习力六项 / 三槽刻印（名 + 等级 + 宝石）。走 41298 **只读 mode 5** |
-| `seer_config_manage` | 群友投稿的**改署名 / 改备注 / 清备注 / 删一套**。以前只能「删掉整套重新投稿」，而且换署名重投会多出一套 |
-| `/兑换记录` | 最近的兑换留档（含失败原因），换完不对劲可以直接问 bot |
-| 阵容图三类角标 | 左上黄数字 = 大师竞技点数、右上红 2 / 紫 3 = 限二 / 限三、右下三根小竖条 = 装了几颗刻印 |
-
-**展示位和阵容不是一套数据**（实测零重合，别混着说）：
-
-```
-41635 = 对战 12 格阵容，刻印只有实例 ID，说不出是哪颗
-41298 = 个人主页展示的 4 只，能给刻印模板 + 等级 + 宝石
-不含套装 / 称号 / 战队 → 所以展示位图**故意不给最终面板六项**（硬算会偏小一百多点）
-```
-
-**修**
-
-```
-投稿改署名改不动      `/配置备注` 里「作者:X」既是定位条件又是新值 → 永远匹配不到新名字；
-                      现在按**序号**定位，set_meta 里 None=不动、""=清空，备注也真能清掉了
-删投稿后序号留空洞    删第 2 套会剩 1、3（查询显示「第 3/2 套」）→ 删完自动前移，永远 1..N
-seer_roster 文字太少   只有「共 12 只」，名字和刻印数全在图里 → 补出战/待命清单 + 每只「刻印N/3」
-兑换码全显示未知物品   查库路径按「插件子目录」推，运行时传的是 plugin_data 根（两种布局都试了）
-兑换回执拿 300 当失败   拆三档：4549=成功 / tip=0=请求成功 / 其余=「不代表失败，请上号看」
-```
-
-**踩坑记录**（都写进仓库里的注释了，改这块之前值得看一眼）
-
-```
-LLM 工具 docstring 里写 index(integer) → 框架只认 string/number/object/array/boolean，
-    直接 ValueError，而且**整个插件 import 失败**（不是一个工具挂掉）
-新入口绕过既有约定      新加的查询自己拼账号/库路径，运行时布局必 miss → 名字全变成 #4000
-命令出图、工具不出图     同一功能两个入口能力必须对齐，bot 只调工具
-```
-
-> **给朋友的提示**：`pet_configs/`（群友投稿图）不在仓库里，装完是空的；那是各群自己攒的。
-> 知识库同理 —— 用 Release 里的 zip 装，首次启动会自动铺 `kb_seed.sqlite`，已有数据不覆盖。
+- **新增**：`/展示位 米米号` + `seer_showcase`（41298 只读 mode 5，2×2 渲染主页 4 只展示精配与刻印宝石）、`seer_config_manage`（投稿自助改署名/改备注/清备注/删一套且自动重排编号）、`/兑换记录`、阵容图三类角标（大师点数 / 限二限三 / 刻印槽数）。
+- **修复**：投稿改署名定位冲突、删投稿序号空洞、`seer_roster` 文字清单补全、兑换码库路径兼容、兑换回执 300 拆三档提示。
 
 ### 2026-11-23 · v1.1.2
 
-**把攒了 6 天的功能补进来，另外把代码里的隐私痕迹清干净了。**
-
-**新增**
-
-| 功能 | 说明 |
-|---|---|
-| 兑换码代换 | 私聊 `/绑定` 登记，群里本人 `/兑换`；先查在线防顶号；物品名查库翻译（带属性） |
-| 精灵 × 套装战绩榜图 | 按套装分区，得分 + 评级（SSS~D） |
-| 某个号的战绩图 | 日战绩 + 「用什么打的」按套装分组 |
-| 榜单快照表 | 每 30 分钟存一份前 300 名，超过 7 天按日降采样 |
-| 监控心跳带作息表 | 竞技关门后不再误报「监控挂了」 |
-
-**修**
-
-```
-carry(uid, ts) 索引     查「某人用什么打的」从全表扫（~100 ms / 4.5 万行）降到 0.1 ms
-                        不修的话一年 800 万行会变成十几秒，bot 那边看着就是卡死
-足迹图清理              arena_player_*.png 原来一人一张只增不减，现在超 7 天自动收
-榜单快照清理            超过 7 天按日降采样，防一天 48 份 × 300 行把库撑爆
-```
-
-**隐私清理**（这一版的重点之一）
-
-```
-代码里不再有任何真实米米号 / QQ 号 / 本机路径 —— 全部换成占位示例或环境变量
-headless.py 不再「不传参数就查作者自己的号」→ 目标米米号改为必填
-Clash 快捷方式路径 → 环境变量 SEER_PROXY_LAUNCHER（默认空，不管代理）
-info 插件测试里的真实群友 UID/昵称 → 假数据
-git 历史也重写过一遍，旧提交里的同类字符串一并清除（仓库 0 fork，无影响）
-```
-
-**知识库**：facts **1517 条**（上一版 1495）、doc_rules 322、articles 168、pet_alias 370。
+- **新增**：兑换码代换完整链路（Fernet 密钥分离加密 + 仅认号主 + 先查在线防顶号 + 查表翻译物品）、精灵 × 套装战绩榜图、个人近期战绩图、每 30 分钟榜单快照与作息表心跳监控。
+- **性能与清理**：新增 `carry(uid, ts)` 索引（查询从 ~100 ms 降至 0.1 ms）、足迹图 7 天自动回收、榜单快照超 7 天按日降采样；全仓彻底清理隐私痕迹与历史提交中的真实示例数据。
 
 ### 2026-11-17 · v1.1.1
 
-**⚠️ Release 包已重打（含知识库）** —— 以前那几个包**没有知识库**（旧版已下架），
-装上去之后 `facts`（玩家结论）、`doc_rules`、`articles`、`pet_alias`、`first_move_rank`
-全是空的：问机制查不到、问先手判不出、问俗称认不得。
-
-现在 zip 里带 `kb_seed.sqlite`（9.14 MB，整包 4.48 MB），插件首次启动时：
-`plugin_data` 里没有 `kb.sqlite` → 自动复制一份；**已有就跳过，不覆盖你积累的内容**。
-升级不会丢数据。
-
-实测（模拟干净安装，23 项全过）：种子复制 9.14 MB、逐表条数正确、
-`facts_search` / `glossary_view` / `pet_view` / `stat_view` / `build_view` /
-`first_move_resolve` / 俗称识别全部可用、第二次启动不动已有数据。
+- Release 插件包首次内置 `kb_seed.sqlite`（9.14 MB 脱敏知识库种子），首次启动自动铺库、已有数据零覆盖，通过 23 项干净安装端到端验收。
 
 ### 2026-11-17 · v1.1.0
 
-**⚠️ Release 已更新** —— 之前下过插件包的请重下（旧包缺下面这些修复，装上去还是坏的那版）。
-
-**面板 / 配装合并成一个入口**
-
-群友问「XX 面板多少 / 怎么配」，以前 bot 要连调 `seer_stat` + `seer_mint` + `seer_build` 三次 ——
-每次都是一整轮模型往返（工具说明每轮都要重发一遍）。现在一次 `seer_build` 全给：
-种族、配装、学习力、性格、装备、加成前 / 加成后六项、六项和、魂印派生。
-
-**魂印派生只有一份实现**
-
-「体力 20% / 英雄之耀 / 总和均分 / 双防 15%」这四种派生，以前只有配置图算、`seer_stat` 不算 ——
-同一只精灵两个面板差到 **3868**（无为觉者 1934 vs 5802）。现在两个入口走同一套实现，必须相等。
-
-**修掉的 bug**
-
-- `seer_mint` 不读专属配装：工具层默认值是「爆体」，把 pet_build 那条路整个绕过 →
-  6 只手工调过的精灵里 4 只给的刻印是错的（无极 / 玄武 / 南霜 / 修罗）
-- 配置图对「宝石绑到不存在的技能」静默通过（只有 tweak 会拦）
-- `seer_pet` 里「专属效果」和「魂印里提到的专属效果」两行整段重复
-- 显式传方向（如爆攻）会覆盖专属配装，但回执不说 → 现在会提示「表里另有专属配装」
-
-**seer-cli 自包含**
-
-`mint_picker.py` 收进 `seer-cli/` —— 原来靠 `sys.path` 找仓库外的 `tools/`，
-而那个目录从没进过仓库，别人 clone 后跑 `seer.py mint` 会 ImportError。
+- 面板/配装/刻印合并为统一 `seer_build` 入口；魂印 4 类派生收束为单一实现（修复配置图与面板计算相差 3868 的口径偏差）；修复 `seer_mint` 绕过专属配装等问题；`seer-cli` 收拢 `mint_picker.py` 实现完全自包含。
 
 ### 2026-11-14
 
-**⚠️ Release 已更新（18:07）** —— 之前下载过的请重新下，旧包缺「/巅峰投票 报缺服务账号」的修复。
-
-**修了 `/巅峰投票` 报「缺服务账号」**
-
-`seer_vote` 调 `probe_latest()` 时没传账号密码，而它内部只读环境变量
-（`SEER_ACCOUNT` / `SEER_PASSWORD`），配置里的 `seer_account` 根本没用上。
-查战绩/查阵容两条路径本来就有 `self._seer_creds()`，只有新加的投票漏了。
-
-**修了一个影响 89.6% 精灵的 bug**
-
-- 立绘只查 `pet_skin`（889 条），而 4951 只精灵里只有 514 只有皮肤 →
-  剩下 **4437 只**问「XX立绘」一律回「查不到」。
-  现在改成「精灵优先、皮肤其次」，两处入口都修了
-  （显式指令 `/立绘` 和裸名自动推断）
-
-**新增**
-
-- `/巅峰池` 出图：竞技（限0/限2/限3）/ 专家 / 大师竞技点，照游戏内那个页面
-- `/巅峰投票` 出图：游戏内日榜（协议 `cmd 4481`）的玩家投票排名，带票数条形
-- `pvp.db` 的数据版本从上游文件名解析，图上有时间戳可对账
-
-**修掉的模型幻觉**
-
-- 之前问「限2 有哪些」，bot 会自己补一句「数据还是 10-30 那期」——
-  其实 `pvp.db` 的档期字段本来就是空的，那个日期是它编的。
-  现在版本号可追溯，并在工具输出和 prompt 注入里明确禁止编日期。
-
-**数据同步**
-
-- `seerapi` / `aliases` 的 `sync_url` 原本是空的 → 走 `register_local_database`
-  内部 `_sync_specs.pop()`，**永远不会自动更新**（只是当时恰好是最新）。
-  现在补上了，每 60 分钟比对一次指纹。
+- 新增 `/巅峰池`、`/巅峰投票` 出图及 `pvp.db` 数据版本溯源（消除模型编造档期幻觉）；修复 `/立绘` 漏查 4,437 只无皮肤精灵的 Bug；修复 `/巅峰投票` 漏读插件配置凭据及 `seerapi`/`aliases` 自动同步 URL 为空的问题。
 
 ### 2026-11-13
 
-- README 加「知识的另一半：B 站专栏提炼」+ 感谢新萌小山东
-- 六图展示：配置生成 / 配置速查 / 伤害计算 / 必先判定 / 查阵容 / 查巅峰
-- README 标题改成「大肥鱼 占领赛尔号」
-- banner 换成参考图直出：Q版肥鱼站在赛尔号飞船顶上
+- 确立项目名「大肥鱼 占领赛尔号」，补充 B 站专栏提炼与六大实战展示图。
 
----
-
-## 🛠 二次开发 / 想改代码的看这里
-
-**插件本身是自包含的** —— `plugins/` 下三个包复制到 AstrBot 的 `data/plugins/` 就能跑，
-不依赖任何开发工具。
-
-开发过程中用的审计/同步脚本、踩坑笔记、数据索引**不随仓库分发**（维护者本地持有），
-免得把「改代码时的一次性工具」混进使用者的安装包。
-
-想改代码的话，这几条是真正值钱的部分（每条都对应一次真实的翻车）：
-
-### 我们踩坑时总结的几条规矩
-
-```
-① 默认值只写一处 —— 两个入口各写一遍，早晚漂（坑 25）
-② 数据路径不写死 —— 环境变量优先，其次是框架 API，最稳的是「从已知能读到的文件反推」（坑 24）
-③ 失败路径要响 —— 返回一句「不支持」等于静默失效（坑 18）
-④ 手工清单必然过时 —— 能生成的别手写，加 --check 进 CI（坑 21）
-⑤ 跑 Python 写文件，别内联 —— 三层引号嵌套的转义地狱（坑 26）
-```
-
-**这些不是教条，是账单。** 每条都对应一次「改了没生效 / 数对不上 / 静默失效」。
+</details>
