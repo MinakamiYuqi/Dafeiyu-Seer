@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/hero_banner.jpg" width="100%" alt="大肥鱼在赛尔号星舰观景甲板挥手">
+<img src="assets/banner.jpg" width="100%" alt="大肥鱼站在赛尔号飞船顶上">
 
 # 🐳 大肥鱼 · 占领赛尔号
 
