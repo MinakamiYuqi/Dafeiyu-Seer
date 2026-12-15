@@ -159,9 +159,9 @@
       <sub>按套装分区展示人次场、得分率、人数与 SSS~D 评级，顶部自带数据时间与归因覆盖率。</sub>
     </td>
     <td width="50%" valign="top">
-      <div align="center"><b>⑧ 某号近期战绩与常用套装（可选监控）</b></div>
-      <p align="center"><img src="assets/arena_player.jpg" width="100%" alt="某个号的近期战绩与阵容"></p>
-      <sub>上半看日战绩与战力走势，下半按套装拆解「最近到底在拿什么打」；v1.2.0 已新增每日星数曲线。</sub>
+      <div align="center"><b>⑧ 某号近期战绩与每日星数曲线（可选监控）</b></div>
+      <p align="center"><img src="assets/arena_player.jpg" width="100%" alt="某个号的近期战绩与每日星数曲线"></p>
+      <sub>顶上直出每日星数战力折线与净变化（平局按 1/4 胜计），下方按套装拆解「最近到底在拿什么打」。</sub>
     </td>
   </tr>
 </table>
