@@ -6,44 +6,63 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
     font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-    background: #0d1226;
+    background: #0b1022;
     -webkit-font-smoothing: antialiased;
   }
   .wrap {
     display: inline-block;
-    padding: 18px 20px 20px;
-    background: linear-gradient(160deg, #131a35 0%, #0d1226 100%);
+    padding: 20px 22px 22px;
+    background:
+      radial-gradient(500px 220px at 90% 0%, rgba(110, 170, 255, .14), transparent 65%),
+      radial-gradient(400px 180px at 6% 4%, rgba(154, 107, 255, .10), transparent 60%),
+      linear-gradient(165deg, #131b38 0%, #0b1022 100%);
   }
 
   .head {
     display: flex; align-items: baseline; justify-content: space-between;
-    margin-bottom: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(102, 138, 212, .22);
+    margin-bottom: 7px;
   }
-  .head .id { font-size: 25px; font-weight: 700; color: #e8ecf8; letter-spacing: .5px; }
-  .head .id b { color: #6eaaff; }
-  .head .meta { font-size: 12px; color: #8f9cbf; }
+  .head .id { font-size: 24px; font-weight: 800; color: #eef2ff; letter-spacing: .5px; }
+  .head .id b {
+    color: #74b8ff;
+    font-family: "Bahnschrift", "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .head .meta {
+    font-size: 11.5px; color: #95a4c8;
+    background: rgba(24, 34, 64, .75); border: 1px solid rgba(94, 124, 190, .25);
+    border-radius: 999px; padding: 2.5px 10px;
+    font-variant-numeric: tabular-nums;
+  }
 
   .note {
-    font-size: 11px; color: #6f7ea8; margin-bottom: 12px;
-    padding-left: 2px;
+    font-size: 11.5px; color: #7e8eb8; margin-bottom: 13px;
+    padding: 5px 10px;
+    background: rgba(18, 27, 52, .65);
+    border-left: 3px solid #599dff;
+    border-radius: 6px;
   }
-  .note b { color: #b9c4e0; font-weight: 600; }
+  .note b { color: #c8d4f0; font-weight: 600; }
 
-  .grid { display: grid; grid-template-columns: repeat(2, 448px); gap: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 456px); gap: 13px; }
 
   .card {
-    background: linear-gradient(170deg, #1c2850 0%, #16203e 100%);
-    border: 1.5px solid #3a4e8c;
-    border-radius: 12px;
-    padding: 11px 12px 12px;
+    background: linear-gradient(175deg, #1d2a54 0%, #141e3c 100%);
+    border: 1.5px solid rgba(84, 114, 184, .52);
+    border-radius: 13px;
+    padding: 12px 13px 13px;
+    box-shadow: 0 6px 18px rgba(4, 8, 22, .34), inset 0 1px 0 rgba(255, 255, 255, .07);
   }
 
-  .top { display: flex; gap: 11px; align-items: flex-start; }
+  .top { display: flex; gap: 12px; align-items: flex-start; }
   .avatar {
     width: 88px; height: 88px; flex: 0 0 88px;
-    border-radius: 9px;
-    background: radial-gradient(circle at 50% 40%, #243259 0%, #16203e 72%);
-    border: 1px solid #3a4e8c;
+    border-radius: 10px;
+    background: radial-gradient(circle at 50% 42%, #283a6b 0%, #152040 74%);
+    border: 1.5px solid rgba(96, 134, 212, .45);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .32);
     display: flex; align-items: center; justify-content: center;
     overflow: hidden;
   }
@@ -52,54 +71,90 @@
   .avatar .ph { font-size: 10px; color: #5a6a99; }
 
   .idbox { flex: 1; min-width: 0; }
-  .nm { font-size: 17px; font-weight: 700; color: #eef2ff;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* 穿了皮肤的标记（2026-11-28）：头像此时用的是皮肤资源 1400xxx */
+  .nm {
+    font-size: 17.5px; font-weight: 800; color: #f2f5ff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .skin-tag {
-    font-size: 10px; font-weight: 700; color: #ffd666;
-    background: #0d1226cc; border: 1px solid #ffd66677;
-    border-radius: 4px; padding: 1px 5px; margin-left: 5px;
+    font-size: 9.5px; font-weight: 800; color: #ffd970;
+    background: rgba(255, 214, 102, .14); border: 1px solid rgba(255, 214, 102, .55);
+    border-radius: 4px; padding: 0.5px 5px; margin-left: 5px;
     vertical-align: middle;
   }
-  .sub { font-size: 11px; color: #8f9cbf; margin-top: 2px; }
+  .sub {
+    font-size: 11.5px; color: #8f9fc4; margin-top: 2px;
+    font-family: "Bahnschrift", "Microsoft YaHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
   .chips { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
   .chip {
-    font-size: 11px; font-weight: 700; color: #ffd666;
-    background: #ffd6661a; border: 1px solid #ffd66655;
-    border-radius: 4px; padding: 1px 6px;
+    font-size: 11px; font-weight: 700; color: #ffe07d;
+    background: rgba(255, 214, 102, .14); border: 1px solid rgba(255, 214, 102, .42);
+    border-radius: 5px; padding: 1.5px 7px;
+    font-family: "Bahnschrift", "Microsoft YaHei", sans-serif;
   }
-  .chip.nat { color: #6eaaff; background: #6eaaff1a; border-color: #6eaaff55; }
-  .ndes { font-size: 10px; color: #7f8db5; margin-top: 5px; }
+  .chip.nat { color: #82c4ff; background: rgba(110, 170, 255, .14); border-color: rgba(110, 170, 255, .42); }
+  .ndes { font-size: 10.5px; color: #8090ba; margin-top: 5px; }
 
-  .evs { display: flex; gap: 5px; margin-top: 9px; flex-wrap: wrap; align-items: center; }
+  /* 学习力：>0 高亮，>=200 金边突出，0 项退后淡化 */
+  .evs { display: flex; gap: 5px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
   .ev {
-    font-size: 10px; color: #6f7ea8;
-    background: #0d122666; border: 1px solid #2b3a66;
-    border-radius: 4px; padding: 1px 5px;
+    font-size: 10.5px; color: #56668f;
+    background: rgba(11, 16, 34, .45); border: 1px solid rgba(52, 68, 114, .4);
+    border-radius: 5px; padding: 2px 6px;
+    opacity: .68;
   }
-  .ev b { font-weight: 700; margin-left: 3px; color: #8f9cbf; }
-  .ev.on { color: #b9c4e0; border-color: #3a4e8c; }
-  .ev.on b { color: #6eaaff; }
-  .evtotal { font-size: 10px; color: #6f7ea8; margin-left: 3px; }
+  .ev b {
+    font-weight: 700; margin-left: 3px; color: #67779f;
+    font-family: "Bahnschrift", "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .ev.on {
+    opacity: 1;
+    color: #d0defa;
+    background: rgba(34, 58, 106, .75);
+    border-color: rgba(102, 164, 248, .5);
+  }
+  .ev.on b { color: #74d2ff; font-size: 11.5px; }
+  .ev.hi {
+    opacity: 1;
+    color: #fff3cf;
+    background: linear-gradient(135deg, rgba(66, 54, 24, .78), rgba(38, 46, 84, .8));
+    border-color: rgba(255, 214, 102, .58);
+  }
+  .ev.hi b { color: #ffe07d; font-size: 11.5px; }
+  .evtotal {
+    font-size: 10.5px; color: #7e8fb8; margin-left: auto;
+    font-family: "Bahnschrift", "Microsoft YaHei", sans-serif;
+  }
 
-  .marks { margin-top: 9px; display: flex; flex-direction: column; gap: 4px; }
+  /* 刻印槽 */
+  .marks { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
   .mk {
-    display: flex; align-items: center; gap: 7px;
-    font-size: 11px; color: #dfe6f8;
-    background: #0d122666; border-radius: 5px; padding: 3px 7px;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11.5px; color: #e4ecfc;
+    background: rgba(11, 17, 36, .66);
+    border: 1px solid rgba(74, 104, 168, .25);
+    border-radius: 7px; padding: 4.5px 8px;
   }
+  .mk.off { opacity: .62; border-style: dashed; }
   .mk .slot {
-    flex: 0 0 20px; text-align: center;
-    font-size: 10px; font-weight: 700; color: #1a1f33;
-    background: #6eaaff; border-radius: 3px;
+    flex: 0 0 22px; height: 18px; line-height: 18px; text-align: center;
+    font-size: 10px; font-weight: 800; color: #0e1a36;
+    background: linear-gradient(135deg, #7ec6ff, #5498f8);
+    border-radius: 4px;
   }
-  .mk.off .slot { background: #2b3a66; color: #6f7ea8; }
-  .mk .mname { flex: 1; }
-  .mk.off .mname { color: #5a6a99; }
-  .mk .mlv { font-size: 10px; color: #ffd666; font-weight: 700; }
+  .mk.off .slot { background: #263560; color: #6f7fa8; }
+  .mk .mname { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mk.off .mname { color: #64759f; font-weight: 400; }
+  .mk .mlv {
+    font-size: 11px; color: #ffd96a; font-weight: 800;
+    font-family: "Bahnschrift", "Segoe UI", sans-serif;
+  }
   .mk .gem {
-    font-size: 10px; color: #8fd4ff;
-    background: #8fd4ff1a; border-radius: 3px; padding: 0 4px;
+    font-size: 10.5px; color: #92dcff; font-weight: 600;
+    background: rgba(110, 198, 255, .14); border: 1px solid rgba(110, 198, 255, .28);
+    border-radius: 4px; padding: 1px 6px; white-space: nowrap;
   }
 </style>
 </head>
@@ -134,7 +189,7 @@
       </div>
 
       <div class="evs">
-        {% for e in c.evs %}<span class="ev{% if e.v %} on{% endif %}">{{ e.label }}<b>{{ e.v }}</b></span>{% endfor %}
+        {% for e in c.evs %}<span class="ev{% if e.v and e.v >= 200 %} hi{% elif e.v %} on{% endif %}">{{ e.label }}<b>{{ e.v }}</b></span>{% endfor %}
         <span class="evtotal">合计 {{ c.ev_total }}</span>
       </div>
 

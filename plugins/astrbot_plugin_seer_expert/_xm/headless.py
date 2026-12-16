@@ -58,6 +58,17 @@ def _log(msg: str) -> None:
         print(msg)
 
 TAIL_PATH = Path(os.environ.get("TEMP", "/tmp")) / "login_tail.txt"
+LOCAL_TAIL_PATH = Path(__file__).resolve().parent / "login_tail.txt"
+
+
+def _load_login_tail() -> str:
+    """优先读同目录 login_tail.txt，其次回退 Temp，避免系统清 Temp 后哑火。"""
+    for p in (LOCAL_TAIL_PATH, Path(TAIL_PATH)):
+        if p.is_file():
+            return p.read_text(encoding="utf-8").strip()
+    raise FileNotFoundError(
+        f"找不到 login_tail.txt（已查：{LOCAL_TAIL_PATH} 与 {TAIL_PATH}）"
+    )
 
 # 段位编号 → 名字（玩家 2026-11-06 确认的完整顺序）
 RANK_NAMES = {0: "学徒", 1: "猛将", 2: "天骄", 3: "王者", 4: "圣皇"}
@@ -172,7 +183,7 @@ def login(account: str, password: str, timeout: float = 15.0):
     sock.settimeout(timeout)
     _log(f"[2] 已连 {GAME_HOST}:{GAME_PORT}")
 
-    tail = open(TAIL_PATH).read().strip()
+    tail = _load_login_tail()
     body = session + bytes.fromhex(tail)
     sock.sendall(pack(1001, uid, body, Serial(), version=0x31))
     _log(f"[3] 发 LOGIN_IN  {len(pack(1001, uid, body, Serial(), 0x31))}B（重算麻烦，仅显示）")

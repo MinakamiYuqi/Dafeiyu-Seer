@@ -5,114 +5,288 @@
 <style type="text/css">
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: #16305c;
+    background: #0c172c;
     color: #ffffff;
-    font-family: "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+    font-family: "Microsoft YaHei", "Source Han Sans SC", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-  .wrap { display: flex; width: 1040px; }
+  .num-font {
+    font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .wrap {
+    display: flex;
+    width: 1040px;
+    background:
+      radial-gradient(560px 360px at 18% 36%, rgba(68, 178, 255, .18), transparent 68%),
+      radial-gradient(500px 280px at 88% 8%, rgba(92, 138, 255, .14), transparent 65%),
+      linear-gradient(155deg, #132548 0%, #0d1a34 55%, #0a1428 100%);
+  }
 
   /* ── 左栏 ── */
-  .left { width: 400px; position: relative; background: linear-gradient(180deg,#1b3a6b,#122a52); }
-  .head-row { display: flex; padding: 8px; }
-  .head-img { width: 96px; height: 96px; object-fit: contain; }
-  .extra { flex: 1; padding-left: 8px; }
+  .left {
+    width: 400px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, rgba(24, 50, 96, .58) 0%, rgba(12, 26, 54, .75) 100%);
+    border-right: 1px solid rgba(102, 168, 245, .22);
+    padding-bottom: 14px;
+  }
+  .head-row { display: flex; gap: 10px; padding: 12px 12px 6px; align-items: stretch; }
+  .head-img {
+    width: 92px; height: 92px; flex: none; object-fit: contain;
+    border-radius: 12px;
+    background: radial-gradient(circle at 50% 45%, rgba(46, 98, 176, .55), rgba(14, 30, 62, .85));
+    border: 1.5px solid rgba(110, 188, 255, .42);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+    padding: 3px;
+  }
+  .extra {
+    flex: 1; min-width: 0;
+    background: rgba(14, 28, 56, .66);
+    border: 1px solid rgba(94, 152, 232, .24);
+    border-radius: 10px;
+    overflow: hidden;
+  }
   .sec-title {
-    font-size: 20px; font-weight: bold; color: #cfe6ff;
-    background: linear-gradient(90deg,#2f6fc4,#1d4f96);
-    padding: 4px 10px; letter-spacing: 1px;
-    display: flex; align-items: center; gap: 6px;
+    font-size: 16.5px; font-weight: 800; color: #e2f1ff;
+    background: linear-gradient(90deg, rgba(46, 108, 196, .58) 0%, rgba(28, 66, 128, .28) 100%);
+    border-bottom: 1px solid rgba(104, 174, 255, .22);
+    padding: 6px 14px; letter-spacing: .8px;
+    display: flex; align-items: center; gap: 7px;
   }
-  .sec-title .dia { color: #6fd0ff; }
-  .chk { font-size: 12px; color: #9fd0ff; margin-left: auto; }
-  .team-grid { display: flex; flex-wrap: wrap; padding: 6px 8px; }
-  .team-item { width: 50%; font-size: 14px; color: #d8e8ff; line-height: 22px; }
-  .team-item b { color: #4fd2ff; font-weight: normal; }
-  .bonus-title { font-size: 12px; color: #8fb8e8; padding: 0 8px 2px; text-align: right; }
+  .extra .sec-title { font-size: 14.5px; padding: 4px 10px; }
+  .sec-title .dia {
+    color: #66d8ff;
+    font-size: 13px;
+    text-shadow: 0 0 8px rgba(102, 216, 255, .7);
+  }
+  .chk {
+    font-size: 11.5px; font-weight: 600; color: #9ad8ff; margin-left: auto;
+    background: rgba(68, 168, 255, .14); border: 1px solid rgba(110, 198, 255, .3);
+    border-radius: 999px; padding: 1px 8px;
+  }
+  .bonus-title { font-size: 11px; color: #7fa6d4; padding: 3px 9px 0; text-align: right; }
+  .team-grid { display: flex; flex-wrap: wrap; padding: 3px 9px 6px; }
+  .team-item { width: 50%; font-size: 12.5px; color: #c7def8; line-height: 20px; }
+  .team-item b {
+    color: #5cd8ff; font-weight: 700;
+    font-family: "Bahnschrift", "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
 
-  .body-img-box { text-align: center; padding: 0; line-height: 0; }
-  .body-img { width: 360px; max-height: 296px; object-fit: contain; }
-  .pet-name {
-    text-align: center; font-size: 30px; font-weight: bold;
-    letter-spacing: 3px; padding: 6px 0 6px;
-    text-shadow: 0 2px 4px rgba(0,0,0,.6);
+  /* 精灵立绘舞台：径向光晕托底 */
+  .body-img-box {
+    position: relative;
+    text-align: center;
+    padding: 8px 12px 2px;
+    line-height: 0;
+    background: radial-gradient(200px 150px at 50% 54%, rgba(79, 182, 255, .24) 0%, rgba(124, 96, 255, .08) 46%, transparent 74%);
   }
-  .equip { padding: 4px 14px 14px; }
-  .eq-line { display: flex; align-items: baseline; font-size: 15px; margin-bottom: 4px; }
-  .eq-label { color: #9fd0ff; width: 62px; flex: none; white-space: nowrap; }
-  .eq-name { color: #ffffff; font-size: 17px; font-weight: bold; }
-  .eq-vals { display: flex; flex-wrap: wrap; margin-left: 46px; margin-bottom: 8px; }
-  .suit-box { display: flex; align-items: flex-start; gap: 10px; padding: 2px 0 0; }
-  .suit-icon { width: 58px; height: 58px; object-fit: contain; flex: none; }
-  .suit-desc { flex: 1; font-size: 12px; color: #bcd6f5; line-height: 17px;
+  .body-img {
+    width: 356px; max-height: 290px; object-fit: contain;
+    filter: drop-shadow(0 10px 18px rgba(4, 10, 26, .58));
+  }
+  .pet-name {
+    text-align: center; font-size: 28px; font-weight: 900;
+    letter-spacing: 2.5px; padding: 4px 12px 8px;
+    color: #f4f9ff;
+    text-shadow: 0 2px 12px rgba(72, 184, 255, .38), 0 2px 4px rgba(0, 0, 0, .65);
+  }
+  .pet-name::after {
+    content: "";
+    display: block;
+    width: 120px; height: 2px; margin: 6px auto 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #62d4ff, transparent);
+  }
+
+  /* 装备信息区 */
+  .equip {
+    margin: 6px 14px 0;
+    padding: 10px 13px 8px;
+    background: rgba(13, 27, 56, .68);
+    border: 1px solid rgba(94, 152, 232, .22);
+    border-radius: 12px;
+  }
+  .eq-line { display: flex; align-items: baseline; font-size: 14px; margin-bottom: 4px; }
+  .eq-label { color: #8cb8e8; width: 60px; flex: none; white-space: nowrap; font-size: 13px; }
+  .eq-name { color: #f2f7ff; font-size: 15.5px; font-weight: 700; }
+  .eq-vals { display: flex; flex-wrap: wrap; margin-left: 44px; margin-bottom: 7px; }
+  .suit-box {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 5px 8px; margin: 2px 0 6px;
+    background: rgba(24, 48, 92, .45);
+    border: 1px solid rgba(92, 152, 230, .18);
+    border-radius: 8px;
+  }
+  .suit-icon { width: 52px; height: 52px; object-fit: contain; flex: none; }
+  .suit-desc {
+    flex: 1; font-size: 11.5px; color: #bad4f2; line-height: 16.5px;
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
-    overflow: hidden; }
-  .suit-desc b { color: #4fd2ff; font-weight: normal; }
-  .eq-v { width: 33%; font-size: 14px; color: #d8e8ff; line-height: 22px; }
-  .eq-v b { color: #4fd2ff; font-weight: normal; }
+    overflow: hidden;
+  }
+  .suit-desc b { color: #5cd8ff; font-weight: 600; }
+  .eq-v { width: 33.3%; font-size: 13px; color: #cee2fa; line-height: 20px; }
+  .eq-v b {
+    color: #5cd8ff; font-weight: 700; margin-left: 2px;
+    font-family: "Bahnschrift", "Segoe UI", sans-serif;
+  }
 
   /* ── 右栏 ── */
-  .right { flex: 1; background: #16305c; padding-bottom: 4px;
-    display: flex; flex-direction: column; }
-  .base-grid { display: flex; flex-wrap: wrap; padding: 6px 20px 8px 16px; }
-  .base-item { width: 50%; font-size: 16px; color: #d8e8ff; line-height: 29px; }
-  .base-item b { color: #4fd2ff; font-weight: normal; }
+  .right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px 12px 16px;
+    gap: 10px;
+  }
+  .panel {
+    background: rgba(15, 31, 62, .72);
+    border: 1px solid rgba(98, 158, 238, .24);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(4, 10, 26, .24);
+  }
+  .base-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 14px;
+    padding: 9px 16px 10px;
+  }
+  .base-item { font-size: 14.5px; color: #c8def7; line-height: 26px; display: flex; align-items: baseline; gap: 4px; }
+  .base-item b {
+    color: #62d8ff; font-weight: 700;
+    font-family: "Bahnschrift", "Microsoft YaHei", sans-serif;
+  }
   .pvp-tag {
-    margin-left: auto; font-size: 13px; color: #fff;
-    background: #3d7fd6; padding: 2px 10px; border-radius: 3px;
+    margin-left: auto; font-size: 11.5px; font-weight: 800; color: #0c2242;
+    background: linear-gradient(135deg, #74dcff, #4da6ff);
+    padding: 1.5px 9px; border-radius: 999px; letter-spacing: .5px;
   }
-  .battle-grid { display: flex; flex-wrap: wrap; padding: 10px 20px 10px 16px; }
-  /* 2026-11-16：三项压一行 —— 能力值 / 种族 / 学习力。
-     原来「大数值 + 下面一行种族」占两行、横向还空一大块；
-     压成一行后整块矮一半，也不用上下对位了。 */
-  .battle-item { width: 50%; line-height: 40px; white-space: nowrap; }
-  .battle-item .k { font-size: 17px; color: #d8e8ff; }
-  .battle-item .v { font-size: 22px; color: #4fd2ff; font-weight: bold; }
-  .battle-item .race { font-size: 13px; color: #8fb8e0; margin-left: 7px; }
-  .battle-item .race b { color: #b8d8f8; font-weight: normal; }
-  .battle-item .ev { font-size: 15px; color: #ffd76a; margin-left: 7px; }
 
-  /* 2026-11-16：右侧留出 96px 给右下角的小鱼 figure，宝石说明一长就会压上去。
-     宝石描述限 2 行，避免某一列因为文字多而把整块顶高、挤到 mascot 身上。 */
-  .mm-row { display: flex; justify-content: space-around; align-items: flex-start;
-    padding: 8px 78px 6px 16px; }
-  .mm-cell { width: 31%; text-align: center; }
+  /* 战斗属性 2×3 玻璃微卡 + 学习力比例条 */
+  .battle-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 10px;
+    padding: 10px 14px 12px;
+  }
+  .battle-item {
+    background: rgba(10, 22, 46, .66);
+    border: 1px solid rgba(90, 146, 224, .22);
+    border-radius: 9px;
+    padding: 7px 11px 6px;
+  }
+  .battle-item.has-ev {
+    border-color: rgba(255, 214, 102, .38);
+    background: linear-gradient(135deg, rgba(24, 46, 86, .78), rgba(14, 28, 56, .75));
+  }
+  .battle-top {
+    display: flex; align-items: baseline; gap: 7px; white-space: nowrap;
+  }
+  .battle-item .k { font-size: 14.5px; color: #b8d3f2; font-weight: 600; width: 34px; }
+  .battle-item .v {
+    font-size: 24px; color: #62dcff; font-weight: 800; line-height: 1.05;
+    font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .battle-item .race { font-size: 11.5px; color: #7fa4cf; margin-left: auto; }
+  .battle-item .race b {
+    color: #b8d6f6; font-weight: 700; margin-left: 2px;
+    font-family: "Bahnschrift", "Segoe UI", sans-serif;
+  }
+  .battle-item .ev {
+    font-size: 12px; font-weight: 800; color: #2b1d02;
+    background: linear-gradient(135deg, #ffe285, #f5b93d);
+    border-radius: 4px; padding: 0.5px 5px; line-height: 16px;
+    font-family: "Bahnschrift", "Segoe UI", sans-serif;
+  }
+  .ev-track {
+    margin-top: 5px; height: 3.5px; border-radius: 999px;
+    background: rgba(52, 82, 134, .42); overflow: hidden;
+  }
+  .ev-fill {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #4db8ff 0%, #ffd96a 100%);
+  }
+
+  /* 装备刻印：真正的三等分居中对称 */
+  .mm-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 11px 14px 12px;
+    align-items: stretch;
+  }
+  .mm-cell {
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    background: rgba(10, 22, 46, .62);
+    border: 1px solid rgba(92, 150, 228, .24);
+    border-radius: 10px;
+    padding: 10px 8px 9px;
+  }
   .mm-icon {
-    width: 106px; height: 106px; object-fit: contain;
-    background: rgba(255,255,255,.06); border: 2px solid #2f5f9f; border-radius: 4px;
+    width: 96px; height: 96px; object-fit: contain;
+    background: radial-gradient(circle at 50% 45%, rgba(62, 126, 214, .26), rgba(14, 30, 62, .75));
+    border: 1.5px solid rgba(102, 174, 255, .36); border-radius: 10px;
+    padding: 4px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .28);
   }
-  .mm-name { font-size: 16px; color: #eaf4ff; margin-top: 7px; line-height: 22px; }
-  .mm-vals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 4px;
-    margin-top: 7px; padding: 0 2px; }
-  .mm-vals span { font-size: 12px; color: #cfe2f8; line-height: 18px; text-align: center;
-    white-space: nowrap; }
-  .mm-vals span.zero { color: #3f5f86; }
-  .mm-vals b { color: #4fd2ff; font-weight: normal; }
-  .mm-sum { font-size: 12px; color: #8fb8e0; margin-top: 3px; }
-  .mm-gem { margin-top: 7px; padding: 4px 6px; border-radius: 5px;
-    background: rgba(79,210,255,.10); border: 1px solid rgba(79,210,255,.28); }
-  .mm-gem .gname { font-size: 12px; color: #7fe0ff; display: flex; align-items: center; gap: 4px; }
-  /* 宝石图标：官方图 countermark/gem/{id}.png（128×128），本地缓存 245 张 */
-  .gem-icon { flex: none; width: 17px; height: 17px; object-fit: contain; }
-  .mm-gem .gskill { font-size: 12px; color: #ffd76a; line-height: 16px; margin-top: 1px; }
-  .mm-gem .geff { font-size: 11px; color: #a8c8e8; line-height: 15px; margin-top: 2px;
+  .mm-name { font-size: 14.5px; font-weight: 700; color: #edf6ff; margin-top: 7px; line-height: 19px; }
+  .mm-vals {
+    width: 100%;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 3px;
+    margin-top: 6px;
+  }
+  .mm-vals span {
+    font-size: 11.5px; color: #cde2fa; line-height: 17px; text-align: center;
+    white-space: nowrap;
+  }
+  .mm-vals span.zero { color: #3d5b82; }
+  .mm-vals b {
+    color: #5cd8ff; font-weight: 700;
+    font-family: "Bahnschrift", "Segoe UI", sans-serif;
+  }
+  .mm-gem {
+    width: 100%; margin-top: auto; padding: 5px 6px; border-radius: 7px;
+    background: rgba(74, 198, 255, .10); border: 1px solid rgba(98, 206, 255, .28);
+    margin-top: 7px;
+  }
+  .mm-gem .gname {
+    font-size: 11.5px; font-weight: 700; color: #84e4ff;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .gem-icon { flex: none; width: 16px; height: 16px; object-fit: contain; }
+  .mm-gem .gskill { font-size: 11.5px; color: #ffd96e; line-height: 15px; margin-top: 2px; font-weight: 600; }
+  .mm-gem .geff {
+    font-size: 10.5px; color: #a8c9eb; line-height: 14.5px; margin-top: 2px;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-    overflow: hidden; }
-  .mm-none { width: 122px; height: 122px; margin: 0 auto; border: 2px dashed #2f5f9f; border-radius: 4px; }
+    overflow: hidden;
+  }
+  .mm-none {
+    width: 96px; height: 96px; margin: 0 auto;
+    border: 1.5px dashed rgba(94, 148, 224, .42); border-radius: 10px;
+    background: rgba(14, 28, 56, .4);
+  }
 
-  .foot { font-size: 13px; color: #8fb8e0; padding: 8px 16px; }
-  .foot.mascot-pad { padding-right: 128px; }
-  .foot-sum { font-size: 20px; color: #ffffff; font-weight: bold; padding: 10px 16px 2px; }
-  .foot-sum b { color: #4fd2ff; }
-  .foot-sum .race-sum { font-size: 15px; color: #8fb8e0; font-weight: normal; }
-  .foot-sum .race-sum b { color: #b8d8f8; }
-  .foot-note { font-size: 15px; color: #a8c8e8; line-height: 23px; padding: 0 16px 3px; }
-  .foot-note b { color: #4fd2ff; font-weight: normal; }
-  .foot-block { padding-right: 128px; }
-  .foot:first-of-type { margin-top: auto; }
-  .mascot { position: absolute; right: 8px; bottom: 8px; width: 76px; height: 76px;
-    object-fit: cover; border-radius: 10px; opacity: .95;
-    box-shadow: 0 2px 8px rgba(0,0,0,.45); }
-  .right { position: relative; }
+  /* 底部信息栏 + 右侧吉祥物（Flex 自然排布，永不重叠） */
+  .foot-card {
+    margin-top: auto;
+    display: flex; align-items: center; gap: 12px;
+    padding: 9px 12px 9px 14px;
+    background: rgba(12, 25, 52, .72);
+    border: 1px solid rgba(90, 146, 224, .22);
+    border-radius: 11px;
+  }
+  .foot-texts { flex: 1; min-width: 0; }
+  .foot { font-size: 12.5px; color: #ffd070; margin-bottom: 3px; line-height: 18px; }
+  .foot-note { font-size: 13px; color: #b4d2f2; line-height: 20px; }
+  .foot-note.lead { font-size: 14px; color: #e8f4ff; font-weight: 700; margin-bottom: 2px; }
+  .foot-note b { color: #5cd8ff; font-weight: 700; }
+  .mascot {
+    width: 68px; height: 68px; flex: none;
+    object-fit: cover; border-radius: 11px;
+    border: 1.5px solid rgba(110, 188, 255, .42);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .42);
+  }
 </style>
 </head>
 <body>
@@ -123,8 +297,8 @@
     <div class="head-row">
       {% if pet.head_img %}<img class="head-img" src="{{ pet.head_img }}">{% endif %}
       <div class="extra">
-        <div class="sec-title"><span class="dia">◆</span>额外数值<span class="chk">✓特殊</span></div>
-        <div class="bonus-title">战队加成　　额外加成</div>
+        <div class="sec-title"><span class="dia">◆</span>额外数值<span class="chk">✓ 特殊</span></div>
+        <div class="bonus-title">战队加成　·　额外加成</div>
         <div class="team-grid">
           {% for t in extra.team %}
           <div class="team-item">{{ t.cn }}：<b>{{ t.now }}/{{ t.max }}</b></div>
@@ -154,70 +328,86 @@
       </div>
       {% endif %}
       {% endfor %}
-      <div class="eq-line"><span class="eq-label">种族值：</span><span class="eq-name">{{ battle|sum(attribute='base') }}</span></div>
+      <div class="eq-line" style="margin-bottom:0;padding-top:4px;border-top:1px dashed rgba(94,152,232,.22)"><span class="eq-label">种族值：</span><span class="eq-name num-font">{{ battle|sum(attribute='base') }}</span></div>
     </div>
   </div>
 
   <!-- ============ 右栏 ============ -->
   <div class="right">
-    <div class="sec-title"><span class="dia">◆</span>基础属性
-      {% if extra.year_bonus %}<span class="chk">✓年费加成（全属性+10）</span>{% endif %}
-    </div>
-    <div class="base-grid">
-      <div class="base-item">等级：<b>{{ base.level }}</b></div>
-      <div class="base-item">学习力：<b>{{ base.ev_total }}</b></div>
-      <div class="base-item">天赋：<b>{{ base.talent }}</b></div>
-      <div class="base-item">体力上限：<b>{{ base.hpup }}</b></div>
-      <div class="base-item">性格：<b>{{ base.nature }}</b></div>
-      <div class="base-item">特性：<b>{{ base.ability }}</b></div>
-    </div>
-
-    <div class="sec-title"><span class="dia">◆</span>战斗属性<span class="pvp-tag">PVP</span></div>
-    <div class="battle-grid">
-      {% for b in battle %}
-      <div class="battle-item">
-        <span class="k">{{ b.cn }}</span><span class="v">{{ b.value }}</span><span class="race">种族<b>{{ b.base }}</b></span>{% if b.ev %}<span class="ev">{{ b.ev }}</span>{% endif %}
+    <div class="panel">
+      <div class="sec-title"><span class="dia">◆</span>基础属性
+        {% if extra.year_bonus %}<span class="chk">✓ 年费加成（全属性+10）</span>{% endif %}
       </div>
-      {% endfor %}
-    </div>
-
-    <div class="sec-title"><span class="dia">◆</span>装备刻印</div>
-    <div class="mm-row">
-      {% for m in mintmarks %}
-      <div class="mm-cell">
-        {% if m.icon %}<img class="mm-icon" src="{{ m.icon }}">{% else %}<div class="mm-none"></div>{% endif %}
-        <div class="mm-name">{{ m.name }}</div>
-        {% if m.vals_six %}
-        <div class="mm-vals">
-          {% for v in m.vals_six %}<span{% if not v.val %} class="zero"{% endif %}>{{ v.cn }}{% if v.val %}<b>{{ v.val }}</b>{% endif %}</span>{% endfor %}
-        </div>
-        {% endif %}
-        {% if m.gem %}
-        <div class="mm-gem">
-        <div class="gname">{% if m.gem.icon %}<img class="gem-icon" src="{{ m.gem.icon }}">{% endif %}{{ m.gem.name }}</div>
-          {% if m.gem.skill %}<div class="gskill">→ {{ m.gem.skill }}</div>{% endif %}
-          {% if m.gem.effect %}<div class="geff">{{ m.gem.effect }}</div>{% endif %}
-        </div>
-        {% endif %}
+      <div class="base-grid">
+        <div class="base-item">等级：<b>{{ base.level }}</b></div>
+        <div class="base-item">学习力：<b>{{ base.ev_total }}</b></div>
+        <div class="base-item">天赋：<b>{{ base.talent }}</b></div>
+        <div class="base-item">体力上限：<b>{{ base.hpup }}</b></div>
+        <div class="base-item">性格：<b>{{ base.nature }}</b></div>
+        <div class="base-item">特性：<b>{{ base.ability }}</b></div>
       </div>
-      {% endfor %}
     </div>
 
-    {% if warn %}
-    <div class="foot">⚠ {{ warn|join('；') }}</div>
+    <div class="panel">
+      <div class="sec-title"><span class="dia">◆</span>战斗属性<span class="pvp-tag">PVP</span></div>
+      <div class="battle-grid">
+        {% for b in battle %}
+        {% set ev_num = (b.ev or 0)|int %}
+        {% set ev_pct = (ev_num / 255 * 100) if ev_num > 0 else 0 %}
+        <div class="battle-item{% if ev_num > 0 %} has-ev{% endif %}">
+          <div class="battle-top">
+            <span class="k">{{ b.cn }}</span>
+            <span class="v">{{ b.value }}</span>
+            {% if b.ev %}<span class="ev">+{{ b.ev }}</span>{% endif %}
+            <span class="race">种族<b>{{ b.base }}</b></span>
+          </div>
+          <div class="ev-track"><div class="ev-fill" style="width:{{ [ev_pct|round(1), 100]|min }}%"></div></div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="sec-title"><span class="dia">◆</span>装备刻印</div>
+      <div class="mm-row">
+        {% for m in mintmarks %}
+        <div class="mm-cell">
+          {% if m.icon %}<img class="mm-icon" src="{{ m.icon }}">{% else %}<div class="mm-none"></div>{% endif %}
+          <div class="mm-name">{{ m.name }}</div>
+          {% if m.vals_six %}
+          <div class="mm-vals">
+            {% for v in m.vals_six %}<span{% if not v.val %} class="zero"{% endif %}>{{ v.cn }}{% if v.val %}<b>{{ v.val }}</b>{% endif %}</span>{% endfor %}
+          </div>
+          {% endif %}
+          {% if m.gem %}
+          <div class="mm-gem">
+            <div class="gname">{% if m.gem.icon %}<img class="gem-icon" src="{{ m.gem.icon }}">{% endif %}{{ m.gem.name }}</div>
+            {% if m.gem.skill %}<div class="gskill">→ {{ m.gem.skill }}</div>{% endif %}
+            {% if m.gem.effect %}<div class="geff">{{ m.gem.effect }}</div>{% endif %}
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if warn or extra_line or notes or mascot %}
+    <div class="foot-card">
+      <div class="foot-texts">
+        {% if warn %}<div class="foot">⚠ {{ warn|join('；') }}</div>{% endif %}
+        {% if extra_line %}<div class="foot-note lead">{{ extra_line }}</div>{% endif %}
+        {% for nt in notes %}
+        {% if nt.startswith('__CONT__') %}
+        <div class="foot-note" style="padding-left:14px">{{ nt[8:] }}</div>
+        {% else %}
+        <div class="foot-note">· {{ nt }}</div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% if mascot %}<img class="mascot" src="{{ mascot }}">{% endif %}
+    </div>
     {% endif %}
-    {% if extra_line %}
-    <div class="foot-note foot-block">{{ extra_line }}</div>
-    {% endif %}
-    {% if mascot %}<img class="mascot" src="{{ mascot }}">{% endif %}
-    {% for nt in notes %}
-    {% if nt.startswith('__CONT__') %}
-    <div class="foot-note foot-block" style="padding-left:34px">{{ nt[8:] }}</div>
-    {% else %}
-    <div class="foot-note foot-block">· {{ nt }}</div>
-    {% endif %}
-    {% endfor %}
-    
+
   </div>
 
 </div>

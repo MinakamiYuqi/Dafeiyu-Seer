@@ -6,13 +6,16 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
     font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-    background: #0d1226;
+    background: #0b1022;
     -webkit-font-smoothing: antialiased;
   }
   .wrap {
     display: inline-block;
-    padding: 18px 20px 22px;
-    background: linear-gradient(160deg, #131a35 0%, #0d1226 100%);
+    padding: 20px 22px 24px;
+    background:
+      radial-gradient(420px 200px at 90% 0%, rgba(110, 170, 255, .14), transparent 65%),
+      radial-gradient(360px 180px at 8% 4%, rgba(255, 214, 102, .08), transparent 60%),
+      linear-gradient(165deg, #131b38 0%, #0b1022 100%);
   }
 
   /* ── 顶部 ── */
@@ -20,41 +23,59 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(102, 138, 212, .22);
     margin-bottom: 6px;
   }
-  .head .id { font-size: 25px; font-weight: 700; color: #e8ecf8; letter-spacing: .5px; }
-  .head .id b { color: #6eaaff; font-weight: 700; }
-  .head .meta { font-size: 12px; color: #8f9cbf; }
+  .head .id { font-size: 24px; font-weight: 800; color: #eef2ff; letter-spacing: .5px; }
+  .head .id b {
+    color: #74b8ff; font-weight: 800;
+    font-family: "Bahnschrift", "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .head .meta {
+    font-size: 11.5px; color: #95a4c8;
+    background: rgba(24, 34, 64, .75); border: 1px solid rgba(94, 124, 190, .25);
+    border-radius: 999px; padding: 2.5px 10px;
+    font-variant-numeric: tabular-nums;
+  }
 
   /* ── 分区 ── */
-  .section { margin-top: 14px; }
+  .section { margin-top: 15px; }
   .sec-title {
     display: flex; align-items: center; gap: 8px;
-    font-size: 17px; font-weight: 700; margin-bottom: 10px;
+    font-size: 16.5px; font-weight: 800; margin-bottom: 10px; letter-spacing: .4px;
   }
   .sec-title .dot { width: 9px; height: 9px; border-radius: 50%; }
-  .sec-title .cnt { font-size: 13px; font-weight: 400; color: #8f9cbf; }
-  .sec-atk .dot { background: #ffd666; box-shadow: 0 0 10px #ffd66699; }
-  .sec-atk .txt { color: #ffd666; }
-  .sec-sby .dot { background: #6eaaff; box-shadow: 0 0 10px #6eaaff99; }
-  .sec-sby .txt { color: #6eaaff; }
+  .sec-title .cnt {
+    font-size: 12px; font-weight: 500; color: #909fc4;
+    background: rgba(28, 40, 76, .75); border-radius: 999px; padding: 1px 8px;
+  }
+  .sec-atk .dot { background: #ffd666; box-shadow: 0 0 10px #ffd666bb; }
+  .sec-atk .txt { color: #ffd970; }
+  .sec-sby .dot { background: #6eaaff; box-shadow: 0 0 10px #6eaaffbb; }
+  .sec-sby .txt { color: #7cb6ff; }
 
   /* ── 网格 ── */
-  .grid { display: grid; grid-template-columns: repeat(3, 152px); gap: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 154px); gap: 13px; }
 
   .card {
     position: relative;
-    width: 152px; height: 192px;
-    border-radius: 11px;
-    background: linear-gradient(170deg, #1c2850 0%, #16203e 100%);
-    border: 1.5px solid #3a4e8c;
+    width: 154px; height: 194px;
+    border-radius: 12px;
+    background: linear-gradient(175deg, #1d2a54 0%, #141e3c 100%);
+    border: 1.5px solid rgba(84, 114, 184, .52);
+    box-shadow: 0 6px 16px rgba(4, 8, 22, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
     overflow: hidden;
   }
-  .card.first { border-color: #ffd666; box-shadow: 0 0 14px #ffd66644; }
+  .card.first {
+    border-color: #ffd666;
+    box-shadow: 0 0 18px rgba(255, 214, 102, .32), 0 6px 16px rgba(4, 8, 22, .38);
+  }
   .card .avatar {
-    width: 152px; height: 136px;
+    width: 154px; height: 136px;
     display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 50% 40%, #243259 0%, #16203e 72%);
+    background: radial-gradient(circle at 50% 42%, #283a6b 0%, #152040 74%);
     overflow: hidden;
   }
   .card .avatar img {
@@ -65,79 +86,84 @@
   .card .avatar .ph { font-size: 12px; color: #5a6a99; }
 
   .card .bar {
-    height: 56px; padding: 5px 8px 0;
+    height: 58px; padding: 5px 9px 0;
     display: flex; flex-direction: column; gap: 3px;
+    background: linear-gradient(180deg, rgba(16, 24, 48, .55) 0%, rgba(14, 20, 42, .95) 100%);
   }
-  .card .row1 { display: flex; justify-content: space-between; align-items: center; }
-  .card .lv { font-size: 12px; color: #b9c4e0; font-weight: 700; }
+  .card .row1 { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .card .row1-left { display: flex; align-items: center; gap: 4px; }
+  .card .lv {
+    font-size: 12px; color: #c0cbe6; font-weight: 700;
+    font-family: "Bahnschrift", "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
   .card .badge {
-    font-size: 10px; font-weight: 700; color: #1a1f33;
-    background: #ffd666; border-radius: 4px; padding: 1px 5px;
+    font-size: 10px; font-weight: 800; color: #241905;
+    background: linear-gradient(135deg, #ffe07d, #f0b636);
+    border-radius: 4px; padding: 1px 5px;
+    box-shadow: 0 1px 4px rgba(240, 182, 54, .35);
+  }
+  /* 皮肤迷你金标：挪到 Lv 旁边，解放精灵头像顶部额头 */
+  .skin-tag {
+    font-size: 9px; font-weight: 800; color: #ffd970;
+    background: rgba(255, 214, 102, .14); border: 1px solid rgba(255, 214, 102, .52);
+    border-radius: 3px; padding: 0 4px; line-height: 15px;
   }
   .card .nm {
-    font-size: 13px; color: #eef2ff; font-weight: 600;
+    font-size: 13px; color: #f2f5ff; font-weight: 700;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    line-height: 1.35; padding-bottom: 2px;
+    line-height: 1.35; padding-bottom: 1px;
   }
 
-  /* ── 装饰条（照抄游戏外观：固定绿黄渐变，不代表任何数据）── */
+  /* ── 装饰条 ── */
   .typebar {
-    height: 6px;
-    border-radius: 3px;
-    margin-top: 3px;
-    background: linear-gradient(90deg, #58c964 0%, #a8d84e 45%, #f0d060 100%);
+    height: 5px;
+    border-radius: 999px;
+    margin-top: 2px;
+    background: linear-gradient(90deg, #52cb6a 0%, #a8df4e 48%, #f4d35e 100%);
+    opacity: .92;
   }
 
-  /* 皮肤角标 */
-  .skin-tag {
-    font-size: 9px; color: #ffd666;
-    background: #0d1226cc; border: 1px solid #ffd66677;
-    border-radius: 4px; padding: 1px 4px;
-  }
-
-  /* 刻印数：三个小竖条，装了几颗亮几颗（2026-11-28）
-     ★ 只画**数量** —— 41635 给的是刻印实例 ID，推不出是哪颗刻印，
-       所以别在这儿写名字，写了就是编。 */
+  /* 刻印数：三个小竖条，装了几颗亮几颗 */
   .mark-tag {
-    position: absolute; right: 7px; bottom: 61px;
-    display: flex; gap: 2px; padding: 2px 3px;
-    background: #0d1226cc; border-radius: 4px;
-    border: 1px solid #3a4e8c66;
+    position: absolute; right: 7px; bottom: 63px;
+    display: flex; gap: 2.5px; padding: 2.5px 4px;
+    background: rgba(11, 16, 34, .82); border-radius: 5px;
+    border: 1px solid rgba(90, 126, 200, .42);
   }
   .mark-tag i {
-    width: 4px; height: 8px; border-radius: 1px; background: #3a4e8c;
+    width: 4px; height: 8px; border-radius: 1.5px; background: #334678;
   }
-  .mark-tag i.on { background: #6eaaff; box-shadow: 0 0 4px #6eaaffaa; }
+  .mark-tag i.on { background: #74beff; box-shadow: 0 0 5px #74beffbb; }
 
-  /* 巅峰池角标（2026-11-28）：限2 红 / 限3 橙 / 专家紫 / 大师蓝。
-     池判定在 db.pool_search，这里只显示。放左上角，避开右上角的「皮」。 */
-  /* 巅峰池角标（2026-11-28，照参考图）：左上黄数字=大师竞技点数；右上徽章=限2(红)/限3(紫)。
-     池判定在 db._pool_rows，这里只显示。专家池不画。 */
+  /* 巅峰池角标：左上黄数字=大师竞技点数；右上徽章=限2(红)/限3(紫) */
   .pool-cost {
     position: absolute; top: 6px; left: 6px;
-    min-width: 38px; text-align: center;
-    font-size: 22px; font-weight: 800; color: #ffd666;
-    background: #0d1226f0; border: 1.5px solid #ffd66688;
-    border-radius: 7px; padding: 0 7px; line-height: 29px;
-    box-shadow: 0 2px 6px #0008;
+    min-width: 34px; text-align: center;
+    font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
+    font-size: 20px; font-weight: 800; color: #ffd96a;
+    background: rgba(11, 16, 34, .88); border: 1.5px solid rgba(255, 214, 102, .55);
+    border-radius: 7px; padding: 0 6px; line-height: 26px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
   }
   .tags-tr { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; align-items: center; }
   .ptag {
     min-width: 26px; height: 26px; display: inline-flex;
     align-items: center; justify-content: center;
-    font-size: 17px; font-weight: 800; color: #fff;
-    border-radius: 6px; box-shadow: 0 2px 6px #0008;
-    border: 1.5px solid #ffffff33;
+    font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
+    font-size: 16px; font-weight: 800; color: #fff;
+    border-radius: 7px; box-shadow: 0 2px 8px rgba(0, 0, 0, .48);
+    border: 1.5px solid rgba(255, 255, 255, .28);
   }
-  .ptag.ban2 { background: #e5484d; }
-  .ptag.ban3 { background: #8b5cf6; }
+  .ptag.ban2 { background: linear-gradient(135deg, #f05258, #c82d33); }
+  .ptag.ban3 { background: linear-gradient(135deg, #9b6dff, #7340e0); }
 </style>
 </head>
 <body>
 <div class="wrap">
 
   <div class="head">
-    <div class="id">米米号 <b>{{ target }}</b>{% if nick %}<span style="font-size:15px;color:#8f9cbf;">（{{ nick }}）</span>{% endif %}</div>
+    <div class="id">米米号 <b>{{ target }}</b>{% if nick %}<span style="font-size:14.5px;color:#8f9cbf;font-weight:500">（{{ nick }}）</span>{% endif %}</div>
     <div class="meta">阵容获取 {{ time }}</div>
   </div>
 
@@ -153,12 +179,14 @@
         {% if p.pool_cost %}<div class="pool-cost">{{ p.pool_cost }}</div>{% endif %}
         <div class="tags-tr">
           {% for b in p.pool_bans %}<span class="ptag {{ b.cls }}" title="{{ b.title }}">{{ b.txt }}</span>{% endfor %}
-          {% if p.skinId and p.skinId < 100000 %}<span class="skin-tag">皮</span>{% endif %}
         </div>
         {% if p.marks %}<div class="mark-tag">{% for i in range(3) %}<i class="{% if i < p.marks %}on{% endif %}"></i>{% endfor %}</div>{% endif %}
         <div class="bar">
           <div class="row1">
-            <span class="lv">Lv.{{ p.level }}</span>
+            <span class="row1-left">
+              <span class="lv">Lv.{{ p.level }}</span>
+              {% if p.skinId and p.skinId < 100000 %}<span class="skin-tag">皮</span>{% endif %}
+            </span>
             {% if p.useFlag == 2 %}<span class="badge">首发</span>{% endif %}
           </div>
           <div class="nm">{{ p.name }}</div>
@@ -182,11 +210,15 @@
         {% if p.pool_cost %}<div class="pool-cost">{{ p.pool_cost }}</div>{% endif %}
         <div class="tags-tr">
           {% for b in p.pool_bans %}<span class="ptag {{ b.cls }}" title="{{ b.title }}">{{ b.txt }}</span>{% endfor %}
-          {% if p.skinId and p.skinId < 100000 %}<span class="skin-tag">皮</span>{% endif %}
         </div>
         {% if p.marks %}<div class="mark-tag">{% for i in range(3) %}<i class="{% if i < p.marks %}on{% endif %}"></i>{% endfor %}</div>{% endif %}
         <div class="bar">
-          <div class="row1"><span class="lv">Lv.{{ p.level }}</span></div>
+          <div class="row1">
+            <span class="row1-left">
+              <span class="lv">Lv.{{ p.level }}</span>
+              {% if p.skinId and p.skinId < 100000 %}<span class="skin-tag">皮</span>{% endif %}
+            </span>
+          </div>
           <div class="nm">{{ p.name }}</div>
           <div class="typebar"></div>
         </div>

@@ -1,186 +1,383 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:#0f1420;color:#e8eefc}
-.wrap{width:980px;padding:22px 26px;background:linear-gradient(160deg,#131a2a,#0c1220)}
-h1{font-size:22px;font-weight:700;letter-spacing:.4px}
-.sub{color:#7f8ea8;font-size:12px;margin-top:5px}
+body{
+  font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
+  background:#0b101b;color:#eaf0ff;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{
+  width:980px;padding:24px 28px 22px;
+  background:
+    radial-gradient(620px 260px at 94% -4%, rgba(79,158,255,.15), transparent 65%),
+    radial-gradient(460px 220px at 4% 2%, rgba(124,92,255,.10), transparent 60%),
+    linear-gradient(165deg,#121a2d 0%,#0b101d 100%);
+}
+
+/* ── 顶部标题区 ── */
+.hdr{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:16px;
+  padding-bottom:14px;border-bottom:1px solid rgba(110,152,224,.18);
+  margin-bottom:12px;
+}
+.hdr-left{display:flex;align-items:center;gap:12px}
+.hdr-accent{
+  width:4px;height:28px;border-radius:3px;flex:none;
+  background:linear-gradient(180deg,#70d6ff 0%,#4e7cff 60%,#9a6bff 100%);
+  box-shadow:0 0 12px rgba(96,174,255,.55);
+}
+h1{font-size:23px;font-weight:800;letter-spacing:.6px;color:#f3f7ff}
+.sub{
+  display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;
+  color:#8ca0c0;font-size:11.5px;align-items:center;
+}
+.sub-pill{
+  display:inline-flex;align-items:center;gap:4px;
+  background:rgba(28,40,66,.78);border:1px solid rgba(108,148,214,.22);
+  border-radius:999px;padding:2px 9px;color:#9eb3d4;
+  font-variant-numeric:tabular-nums;
+}
+.sub-pill b{color:#dce9ff;font-weight:600}
+.sub-pill.epoch{
+  background:rgba(79,142,247,.14);border-color:rgba(103,182,255,.32);color:#9fd3ff;
+}
+
+/* ── 通用数字字体 ── */
+.num,.cvnow b,.cvp,.cvd,.lurate,.puN,.sc-num{
+  font-family:"Bahnschrift","DIN Alternate","Segoe UI","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+
 .stats{display:flex;gap:10px;margin:14px 0 16px}
-.card{flex:1;background:#1a2233;border-radius:10px;padding:9px 12px}
-.card .k{font-size:11px;color:#7f8ea8}
-.card .v{font-size:17px;font-weight:700;color:#8fd0ff;margin-top:2px}
+.card{
+  flex:1;background:rgba(24,34,54,.85);
+  border:1px solid rgba(98,136,204,.18);border-radius:10px;padding:10px 13px;
+}
+.card .k{font-size:11px;color:#7f92b2}
+.card .v{font-size:18px;font-weight:700;color:#8fd0ff;margin-top:2px}
+
+/* ── 数据表格 ── */
 table{width:100%;border-collapse:collapse;font-size:13px}
-th{text-align:left;color:#7f8ea8;font-weight:600;font-size:11px;padding:6px 8px;border-bottom:1px solid #24304a}
-td{padding:5px 8px;border-bottom:1px solid #1b2334}
-.no{color:#5c6a83;width:26px;font-size:12px}
-.name{font-weight:600}
-.suit{color:#9fb0c9;font-size:12px}
-.num{text-align:right;font-variant-numeric:tabular-nums}
-.bar{height:5px;background:#243049;border-radius:3px;overflow:hidden;width:64px;display:inline-block;vertical-align:middle;margin-right:6px}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,#3d7ee8,#67d0ff)}
-.g{display:inline-block;min-width:28px;text-align:center;font-size:11px;font-weight:700;border-radius:4px;padding:1px 5px}
-.g-SSS,.g-SS{background:#4b2a6b;color:#e0b3ff}
-.g-S{background:#1f3d5c;color:#8fd0ff}
-.g-A{background:#1f3a2c;color:#7fdca0}
-.g-B,.g-C,.g-D{background:#2a2f3d;color:#9aa7bb}
-.rng{color:#7f8ea8;font-size:11px}
-/* 人数列：淡色，让它退到"场次/胜率"后面 —— 它是辅助信息，不是主要判据 */
-.pnum{color:#8fa2bd}
-/* ── 单只精灵「谁在玩」卡（2026-12-02 加）── */
-.puhead{display:flex;align-items:baseline;gap:8px;margin:6px 0 12px}
-.puN{font-size:30px;font-weight:700;color:#67d0ff;font-variant-numeric:tabular-nums}
-.puL{font-size:14px;color:#9fb0c9}
-.purec{margin-left:auto;font-size:13px;color:#7f8ea8}
+th{
+  text-align:left;color:#7d91b2;font-weight:600;font-size:11.5px;
+  padding:7px 9px;border-bottom:1px solid rgba(104,142,208,.24);
+  letter-spacing:.3px;
+}
+td{padding:6.5px 9px;border-bottom:1px solid rgba(46,62,94,.42)}
+tbody tr:nth-child(even) td{background:rgba(255,255,255,.018)}
+.no{color:#617392;width:30px;font-size:12px;font-family:"Bahnschrift","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.name{font-weight:600;color:#eef4ff}
+.suit{color:#9eb2ce;font-size:12px}
+.num{text-align:right;font-size:13.5px;color:#dbe6f8}
+.bar{
+  height:6px;background:rgba(36,52,82,.9);border-radius:999px;
+  overflow:hidden;width:72px;display:inline-block;vertical-align:middle;margin-right:7px;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.4);
+}
+.bar i{
+  display:block;height:100%;border-radius:999px;
+  background:linear-gradient(90deg,#3b78f0 0%,#5bc7ff 100%);
+  box-shadow:0 0 8px rgba(91,199,255,.35);
+}
+
+/* ── 评级徽章（SSS 金紫渐变高亮，与 SS 拉开梯度）── */
+.g{
+  display:inline-block;min-width:34px;text-align:center;
+  font-size:11px;font-weight:700;border-radius:5px;padding:1.5px 7px;
+  letter-spacing:.3px;
+}
+.g-SSS{
+  background:linear-gradient(135deg,#7a36a8 0%,#c87b28 100%);
+  color:#fff8dc;border:1px solid rgba(255,214,112,.55);
+  box-shadow:0 0 10px rgba(218,136,56,.28);
+}
+.g-SS{
+  background:linear-gradient(135deg,#432869 0%,#5f3494 100%);
+  color:#e7c6ff;border:1px solid rgba(190,136,255,.32);
+}
+.g-S{
+  background:rgba(30,66,108,.9);color:#8fd6ff;
+  border:1px solid rgba(110,192,255,.32);
+}
+.g-A{
+  background:rgba(24,62,48,.9);color:#7fe5a8;
+  border:1px solid rgba(100,218,150,.28);
+}
+.g-B,.g-C,.g-D{
+  background:rgba(44,52,70,.85);color:#9aa8be;
+  border:1px solid rgba(130,148,176,.18);
+}
+.rng{color:#7789a6;font-size:11.5px}
+.pnum{color:#8fa3c0}
+
+/* ── 单只精灵「谁在玩」卡 ── */
+.puhead{
+  display:flex;align-items:baseline;gap:10px;
+  margin:4px 0 14px;padding:10px 14px;
+  background:rgba(22,32,52,.78);border:1px solid rgba(98,138,206,.22);border-radius:10px;
+}
+.puN{font-size:32px;font-weight:800;color:#67d2ff;line-height:1}
+.puL{font-size:14px;color:#a8bad6;font-weight:600}
+.purec{
+  margin-left:auto;font-size:12.5px;color:#92a7c8;
+  background:rgba(13,20,35,.75);border:1px solid rgba(92,130,194,.2);
+  border-radius:999px;padding:3px 10px;
+}
 table.putab{width:100%;border-collapse:collapse;font-size:13px}
-table.putab th{text-align:left;color:#7f8ea8;font-weight:600;font-size:11px;
-  padding:6px 8px;border-bottom:1px solid #24304a}
-/* ★ 2026-12-02 修：`.num` 是右对齐，但上面这条 `table.putab th` 更具体，把表头压成左对齐了
-   —— 于是「场/胜/平/胜率」的表头在左、数字在右，整列错开（鱼片当场指出）。 */
+table.putab th{
+  text-align:left;color:#7d91b2;font-weight:600;font-size:11.5px;
+  padding:7px 9px;border-bottom:1px solid rgba(104,142,208,.24);
+}
 table.putab th.num{text-align:right}
-table.putab td{padding:6px 8px;border-bottom:1px solid #1b2334}
-.pumore{margin-top:8px;color:#7f8ea8;font-size:12px}
-.pbest{margin-top:16px;background:#161e2e;border:1px solid #2f4262;border-radius:10px;padding:12px 14px}
-.pbesthead{font-size:14px;font-weight:700;color:#cfe3ff}
-.pbestwho{color:#8fd0ff;margin-left:8px}
-.pbeststat{color:#9fb0c9;font-weight:400;font-size:13px;margin-left:8px}
-.pbesttip{color:#7f8ea8;font-size:11px;margin-top:5px}
-.tot{margin-top:10px;padding:9px 12px;background:#1a2233;border-radius:8px;font-size:13px}
+table.putab td{padding:7px 9px;border-bottom:1px solid rgba(46,62,94,.42)}
+.pumore{margin-top:8px;color:#7f91ae;font-size:12px}
+.pbest{
+  margin-top:16px;background:rgba(20,30,49,.85);
+  border:1px solid rgba(96,142,216,.28);border-radius:12px;padding:13px 15px;
+  box-shadow:0 6px 20px rgba(0,0,0,.22);
+}
+.pbesthead{font-size:14px;font-weight:700;color:#d6e7ff;display:flex;align-items:baseline;flex-wrap:wrap;gap:6px}
+.pbestwho{color:#78d2ff;margin-left:4px}
+.pbeststat{
+  color:#a8bdd9;font-weight:600;font-size:12.5px;margin-left:auto;
+  font-family:"Bahnschrift","Segoe UI",sans-serif;
+}
+.pbesttip{color:#7e92b0;font-size:11.5px;margin:5px 0 9px}
+
+.tot{
+  margin-top:12px;padding:10px 14px;
+  background:linear-gradient(90deg,rgba(28,42,70,.92),rgba(20,30,50,.85));
+  border:1px solid rgba(96,146,224,.26);border-radius:9px;
+  font-size:13.5px;color:#d2e1f8;
+}
+.tot b{color:#7dd4ff}
 .sect{margin-top:18px}
-.stitle{font-size:15px;font-weight:700;color:#cfe3ff;padding:0 0 7px;border-bottom:2px solid #2a3a55;margin-bottom:2px}
-.stitle .scount{font-size:11px;color:#7f8ea8;font-weight:400;margin-left:10px}
-/* ★ 2026-11-21 照小苍星成品图：套装标题行 / 表头行也占序号，整张表连排 */
-table.pets tr.suitrow td{background:#1b2740;color:#cfe3ff;font-size:14px;font-weight:700;
-  padding:8px;border-top:2px solid #2f4262;border-bottom:1px solid #2f4262}
-/* ★ 2026-12-02 鱼片：套装标题行跟数据行太像，几个套装挤在一张长表里看着像合并了。
-   加强成"明显的新分区"：更亮的背景 + 3px 顶边 + 上方留白（gap 行）。 */
-table.pets tr.suitrow td{background:#22304d;color:#e6f0ff;font-size:15px;font-weight:700;
-  padding:11px 8px;border-top:3px solid #4d7fb8;border-bottom:1px solid #3a527a}
-table.pets tr.gaprow td{height:14px;padding:0;border:0;background:transparent}
-table.pets tr.subhdr td{background:#161d2c;color:#7f8ea8;font-size:11px;font-weight:600}
-table.pets tr.subhdr .name{font-weight:400}
-/* 单个号的「用什么打的」区块 */
-.lo{margin-top:10px}
-.lohead{font-size:13px;color:#cfe3ff;padding:5px 8px;background:#1b2740;border-radius:6px}
-.petsgrid{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
-.chip{background:#1a2233;border:1px solid #24304a;border-radius:6px;padding:3px 8px;font-size:12px;color:#dfe8f7}
-.chip i{color:#7f8ea8;font-style:normal;font-size:11px;margin-left:5px}
-/* 平局标记：胜率列带 * = 含平局，按 1/4 胜折算（所以会出现「0 胜但 25%」） */
-.dmark{color:#f0b24b;font-weight:700;margin-left:1px}
-/* ── 阵容统计卡（2026-12-01 加）──
-   刻意跟小苍星那张拉开：他们 12 只挤一行、名字和 id 混排，扫不动。
-   这里每套阵容**一张独立卡**，胜率放到 22px 大字，12 只排 4×3 网格。 */
-.lu{margin-top:12px;background:#161e2e;border:1px solid #24304a;border-radius:10px;padding:11px 13px}
-.luhead{display:flex;align-items:baseline;gap:12px;margin-bottom:9px}
-.lunum{min-width:24px;height:24px;border-radius:6px;background:#243b5c;color:#8fd0ff;
-  font-size:12px;font-weight:700;text-align:center;line-height:24px;padding:0 4px}
-.lurate{font-size:22px;font-weight:700;color:#67d0ff;font-variant-numeric:tabular-nums;letter-spacing:.3px}
-.lurate.hi{color:#6ee7a8}
-.lurate.lo{color:#f0b24b}
-.lurec{color:#9fb0c9;font-size:13px}
-.lusuit{margin-left:auto;color:#8fa2bd;font-size:12px;background:#1a2233;
-  border:1px solid #24304a;border-radius:5px;padding:2px 9px;white-space:nowrap}
-/* 跨套装时不做逐只对比（整队本来就会换），只在套装标签里标一句 */
-.suitchg{color:#f0b24b;margin-right:6px;font-weight:600}
+.stitle{
+  font-size:15px;font-weight:700;color:#dceaff;
+  padding:0 0 8px;border-bottom:1px solid rgba(98,138,204,.28);margin-bottom:4px;
+  display:flex;align-items:baseline;gap:10px;
+}
+.stitle .scount{font-size:11.5px;color:#7f92b2;font-weight:400}
+
+/* ── 精灵×套装分区表 ── */
+table.pets tr.suitrow td{
+  background:linear-gradient(90deg,rgba(42,64,104,.95),rgba(26,40,68,.92));
+  color:#edf4ff;font-size:15px;font-weight:700;
+  padding:11px 10px;
+  border-top:2px solid #5a96e0;border-bottom:1px solid rgba(102,150,224,.38);
+}
+table.pets tr.suitrow td.no{
+  border-left:3px solid #67d0ff;color:#92bce8;
+}
+table.pets tr.gaprow td{height:14px;padding:0;border:0;background:transparent !important}
+table.pets tr.subhdr td{
+  background:rgba(20,28,44,.95) !important;color:#7f93b5;font-size:11.5px;font-weight:600;
+  border-bottom:1px solid rgba(92,126,184,.28);
+}
+table.pets tr.subhdr .name{font-weight:500;color:#7f93b5}
+
+/* ── 单个号「用什么打的」区块 ── */
+.lo{
+  margin-top:10px;background:rgba(18,26,43,.72);
+  border:1px solid rgba(84,116,172,.2);border-radius:10px;padding:10px 12px;
+}
+.lohead{
+  font-size:13px;color:#d6e7ff;padding:5px 10px;
+  background:rgba(32,48,80,.78);border-radius:7px;
+  border-left:3px solid #59b8ff;
+}
+.lohead b{color:#ffffff}
+.petsgrid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{
+  background:rgba(26,37,60,.88);border:1px solid rgba(92,124,180,.26);
+  border-radius:7px;padding:4px 9px;font-size:12px;color:#e3ecfc;
+}
+.chip i{
+  color:#89a1c4;font-style:normal;font-size:11px;margin-left:5px;
+  font-family:"Bahnschrift","Segoe UI",sans-serif;
+}
+.dmark{color:#f5bc54;font-weight:700;margin-left:1px}
+
+/* ── 阵容统计卡（轻盈翡翠换人标，降低大面积绿框视觉噪音）── */
+.lu{
+  margin-top:12px;background:rgba(21,30,48,.88);
+  border:1px solid rgba(88,122,180,.24);border-radius:12px;padding:12px 14px;
+  box-shadow:0 4px 14px rgba(0,0,0,.20);
+}
+.luhead{display:flex;align-items:center;gap:11px;margin-bottom:10px}
+.lunum{
+  min-width:26px;height:26px;border-radius:7px;
+  background:linear-gradient(135deg,#2a4775,#1e3458);
+  border:1px solid rgba(114,176,255,.32);color:#9cd4ff;
+  font-size:12.5px;font-weight:800;text-align:center;line-height:24px;padding:0 5px;
+  font-family:"Bahnschrift","Segoe UI",sans-serif;
+}
+.lurate{font-size:24px;font-weight:800;color:#6cd4ff;letter-spacing:.4px;line-height:1}
+.lurate.hi{color:#66eba8}
+.lurate.lo{color:#f5ba54}
+.lurec{color:#9eb2ce;font-size:13px}
+.lusuit{
+  margin-left:auto;color:#a5b8d4;font-size:12px;
+  background:rgba(15,22,38,.85);border:1px solid rgba(90,124,180,.26);
+  border-radius:999px;padding:2.5px 11px;white-space:nowrap;
+}
+.suitchg{color:#f5ba54;margin-right:6px;font-weight:700}
 .lugrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.lupet{background:#1a2233;border:1px solid #24304a;border-radius:6px;padding:5px 8px;
-  font-size:12px;display:flex;justify-content:space-between;align-items:baseline;gap:6px}
-/* 相对上一套「换进来的」精灵：绿框 + 绿名 + 左上角小点，扫一眼就知道这套动了谁 */
-.lupet.new{border-color:#2f7a55;background:#14261d;box-shadow:inset 3px 0 0 #3fbf78}
-.lupet.new .luname{color:#7fe0a8}
-.lupet.new::before{content:"换";color:#3fbf78;font-size:10px;font-weight:700;
-  align-self:center;margin-right:2px;flex-shrink:0}
-.luname{color:#dfe8f7;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.luid{color:#5c6a83;font-size:10px;font-variant-numeric:tabular-nums;flex-shrink:0}
-/* ── 战力曲线（2026-12-09 加）──
-   几何在 arena_curve.build_curve 里算好（viewBox 1000×292），这里只负责画。
-   ★ 别给 svg 加 preserveAspectRatio="none"：那会把坐标里的文字一起横向压扁。 */
-.cvhead{display:flex;align-items:baseline;gap:14px;margin:12px 0 0;flex-wrap:wrap}
-.cvnow{font-size:15px;color:#9fb0c9}
-.cvnow b{font-size:20px;color:#e8eefc;font-variant-numeric:tabular-nums;margin-left:2px}
-.cvsum{font-size:12px;color:#7f8ea8}
-svg.curve{width:100%;height:auto;display:block;margin:4px 0 2px;overflow:visible}
-svg.curve text{text-anchor:middle;font-family:"Microsoft YaHei","PingFang SC",sans-serif}
-.cvp{font-size:16px;fill:#6cb6ff;font-weight:600;font-variant-numeric:tabular-nums}
-.cvd{font-size:13px;font-variant-numeric:tabular-nums}
-.cvd.upd{fill:#3ddc97}
-.cvd.dnd{fill:#ff6b6b}
-.cvx{font-size:13px;fill:#7f8ea8;font-variant-numeric:tabular-nums}
-.cvbd{font-size:12px;fill:#6b7d99;text-anchor:start}
-.cvmiss{margin-top:1px;color:#7f8ea8;font-size:11px}
-/* 表格里的「变化」列跟曲线用同一套红绿 */
-.upd{color:#3ddc97}
-.dnd{color:#ff6b6b}
-footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
+.lupet{
+  background:rgba(26,37,60,.82);border:1px solid rgba(84,114,166,.22);
+  border-radius:7px;padding:5.5px 9px;font-size:12px;
+  display:flex;justify-content:space-between;align-items:center;gap:6px;
+}
+.lupet.new{
+  border-color:rgba(68,204,132,.46);
+  background:rgba(24,54,42,.58);
+  box-shadow:inset 3px 0 0 #48d68d;
+}
+.lupet.new .luname{color:#98f2be}
+.lupet.new::before{
+  content:"换";color:#0d2519;background:#48d68d;
+  font-size:9.5px;font-weight:800;border-radius:3px;
+  padding:0.5px 3px;margin-right:2px;flex-shrink:0;line-height:1.25;
+}
+.luname{color:#e5eefc;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.luid{color:#617494;font-size:10.5px;font-family:"Bahnschrift","Segoe UI",sans-serif;flex-shrink:0}
+
+/* ── 战力曲线卡 ── */
+.cvbox{
+  margin:4px 0 14px;padding:14px 16px 12px;
+  background:rgba(18,26,44,.78);
+  border:1px solid rgba(92,134,204,.22);border-radius:12px;
+}
+.cvhead{display:flex;align-items:center;gap:12px;margin-bottom:4px;flex-wrap:wrap}
+.cvnow{
+  display:inline-flex;align-items:baseline;gap:6px;
+  font-size:13.5px;color:#a6bce0;
+  background:rgba(36,56,92,.78);border:1px solid rgba(112,174,255,.32);
+  border-radius:999px;padding:4px 13px;
+}
+.cvnow.cosmic{
+  background:linear-gradient(135deg,rgba(88,52,148,.65),rgba(40,68,128,.75));
+  border-color:rgba(255,214,102,.52);color:#f3e5ff;
+  box-shadow:0 0 14px rgba(154,107,255,.22);
+}
+.cvnow b{font-size:19px;color:#ffffff;letter-spacing:.4px}
+.cvnow.cosmic b{color:#ffe07d}
+.cvsum{font-size:12.5px;color:#8fa3c2}
+svg.curve{width:100%;height:auto;display:block;margin:6px 0 4px;overflow:visible}
+svg.curve text{text-anchor:middle;font-family:"Bahnschrift","Microsoft YaHei","PingFang SC",sans-serif}
+.cvp{font-size:16px;fill:#7cc4ff;font-weight:700}
+.cvd{font-size:13px;font-weight:700}
+.cvd.upd{fill:#45e39e}
+.cvd.dnd{fill:#ff7272}
+.cvx{font-size:12.5px;fill:#7f93b4}
+.cvbd{font-size:12px;fill:#7d94b8;text-anchor:start}
+.cvmiss{margin-top:4px;color:#7386a6;font-size:11px}
+
+.upd{color:#45e39e;font-weight:600}
+.dnd{color:#ff7272;font-weight:600}
+
+/* ── 底部口径说明（轻盈收框，不再沉重）── */
+footer{
+  margin-top:14px;padding:9px 13px;
+  background:rgba(16,23,38,.65);border:1px solid rgba(76,102,148,.16);
+  border-radius:8px;color:#6c7e9d;font-size:11px;line-height:1.65;
+}
+footer b{color:#91a4c4;font-weight:600}
 </style></head>
 <body><div class="wrap">
-<h1>{{ title }}</h1>
-<div class="sub">{% if generated_at %}数据时间 {{ generated_at }}{% endif %}{% if coverage %}　·　归因覆盖 {{ coverage.pct }}%（{{ coverage.attributed }}/{{ coverage.matches }} 场）{% endif %}{% if epoch and epoch.since_text %}　·　<b>本池数据自 {{ epoch.since_text }} 起</b>{% endif %}</div>
+<div class="hdr">
+  <div>
+    <div class="hdr-left">
+      <span class="hdr-accent"></span>
+      <h1>{{ title }}</h1>
+    </div>
+    <div class="sub">
+      {% if generated_at %}<span class="sub-pill">数据时间 <b>{{ generated_at }}</b></span>{% endif %}
+      {% if coverage %}<span class="sub-pill">归因覆盖 <b>{{ coverage.pct }}%</b>（{{ coverage.attributed }}/{{ coverage.matches }} 场）</span>{% endif %}
+      {% if epoch and epoch.since_text %}<span class="sub-pill epoch">本池数据自 <b>{{ epoch.since_text }}</b> 起</span>{% endif %}
+    </div>
+  </div>
+</div>
 
 {% if mode == "player" %}
-{# ★ 2026-12-09：战力曲线。数据就是下面这张表的同一批 rows —— 图上的点和表里的行
-   不会两套口径。没有分数（老数据）时 curve.ok 为假，整块不画，退回纯表格。 #}
+{# ★ 战力曲线：与下方日战绩表格同源 #}
 {% if curve and curve.ok %}
-<div class="cvhead">
-  <span class="cvnow">当前<b>{{ curve.cur_rank }} {{ curve.cur_star }} 星</b></span>
-  <span class="cvsum">近 {{ curve.n }} 天 · 净变化 {% if curve.net > 0 %}+{% endif %}{{ curve.net }} 格 · 总计 {{ curve.tot_games }} 局 {{ curve.tot_wins }} 胜{% if curve.tot_draws %} {{ curve.tot_draws }} 平{% endif %}{% if curve.rate is not none %} · 得分率 {{ curve.rate }}%{% endif %}{% if days and days > rows|length %}　（要 {{ days }} 天，库里只有 {{ rows|length }} 天）{% endif %}</span>
+<div class="cvbox">
+  <div class="cvhead">
+    <span class="cvnow{% if curve.cur_rank == '圣皇' and curve.cur_star >= 100 %} cosmic{% endif %}">当前<b>{% if curve.cur_rank == '圣皇' and curve.cur_star >= 100 %}宇宙圣皇{% else %}{{ curve.cur_rank }}{% endif %} {{ curve.cur_star }} 星</b></span>
+    <span class="cvsum">近 {{ curve.n }} 天 · 净变化 {% if curve.net > 0 %}+{% endif %}{{ curve.net }} 格 · 总计 {{ curve.tot_games }} 局 {{ curve.tot_wins }} 胜{% if curve.tot_draws %} {{ curve.tot_draws }} 平{% endif %}{% if curve.rate is not none %} · 得分率 {{ curve.rate }}%{% endif %}{% if days and days > rows|length %}（库里仅 {{ rows|length }} 天）{% endif %}</span>
+  </div>
+  <svg class="curve" viewBox="0 0 {{ curve.vb_w }} {{ curve.vb_h }}" role="img"
+       aria-label="{{ curve.n }} 天战力曲线，当前 {{ curve.cur_rank }} {{ curve.cur_star }} 星">
+    <defs>
+      <linearGradient id="cvArea" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#5db6ff" stop-opacity="0.28"/>
+        <stop offset="75%" stop-color="#4e7cff" stop-opacity="0.06"/>
+        <stop offset="100%" stop-color="#4e7cff" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="cvStroke" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#589eff"/>
+        <stop offset="100%" stop-color="#76dcff"/>
+      </linearGradient>
+    </defs>
+    {# 极淡水平参考虚线 #}
+    <line x1="{{ curve.pad_l }}" y1="{{ ((curve.base - 38) * 0.5 + 38)|round(1) }}" x2="{{ curve.vb_w - curve.pad_r }}" y2="{{ ((curve.base - 38) * 0.5 + 38)|round(1) }}" stroke="#283755" stroke-width="1" stroke-dasharray="3 6" opacity="0.65"/>
+    <line x1="{{ curve.pad_l }}" y1="38" x2="{{ curve.vb_w - curve.pad_r }}" y2="38" stroke="#283755" stroke-width="1" stroke-dasharray="3 6" opacity="0.45"/>
+    {# 跨段位分界虚线 #}
+    {% for b in curve.boundaries %}
+    <line x1="{{ curve.pad_l }}" y1="{{ b.y }}" x2="{{ curve.vb_w - curve.pad_r }}" y2="{{ b.y }}" stroke="#48608a" stroke-width="1" stroke-dasharray="4 5"/>
+    <text class="cvbd" x="{{ curve.pad_l + 6 }}" y="{{ b.y - 7 }}">{{ b.text }}</text>
+    {% endfor %}
+    <line x1="{{ curve.pad_l }}" y1="{{ curve.base }}" x2="{{ curve.vb_w - curve.pad_r }}" y2="{{ curve.base }}" stroke="#2b3a58" stroke-width="1.5"/>
+    {# 折线下方柔和渐变面积填充 #}
+    {% if curve.points|length >= 2 %}
+    <polygon fill="url(#cvArea)"
+             points="{{ curve.points[0].x }},{{ curve.base }} {% for p in curve.points %}{{ p.x }},{{ p.y }} {% endfor %}{{ curve.points[-1].x }},{{ curve.base }}"/>
+    {% endif %}
+    <polyline fill="none" stroke="url(#cvStroke)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"
+              points="{% for p in curve.points %}{{ p.x }},{{ p.y }} {% endfor %}"/>
+    {% for p in curve.points %}
+    {% if p.played %}
+    <circle cx="{{ p.x }}" cy="{{ p.y }}" r="4.2" fill="#0f1728" stroke="#76dcff" stroke-width="2.8"/>
+    {% else %}
+    <circle cx="{{ p.x }}" cy="{{ p.y }}" r="3.6" fill="#0f1728" stroke="#6f82a0" stroke-width="1.5"/>
+    {% endif %}
+    {% if p.label %}<text class="cvp" x="{{ p.x }}" y="{{ p.y - 13 }}">{{ p.star }}</text>{% endif %}
+    {% if p.delta %}<text class="cvd {% if p.delta > 0 %}upd{% else %}dnd{% endif %}" x="{{ p.x }}" y="{{ p.y + 22 }}">{% if p.delta > 0 %}+{% endif %}{{ p.delta }}</text>{% endif %}
+    {% endfor %}
+    {% for t in curve.xlabels %}<text class="cvx" x="{{ t.x }}" y="{{ curve.vb_h - 10 }}">{{ t.t }}</text>{% endfor %}
+  </svg>
+  <div class="cvmiss">空心灰点 = 当天未打 · 点下数字按格计（1 格 = 段内 1 星，升降段计 1 格）{% if curve.skipped %} · 另有 {{ curve.skipped }} 天缺早期分数未入曲线{% endif %}</div>
 </div>
-<svg class="curve" viewBox="0 0 {{ curve.vb_w }} {{ curve.vb_h }}" role="img"
-     aria-label="{{ curve.n }} 天战力曲线，当前 {{ curve.cur_rank }} {{ curve.cur_star }} 星">
-  {# 跨段位分界虚线：窗口内出现两个段位才画（库里现在全是圣皇，平时不会出现） #}
-  {% for b in curve.boundaries %}
-  <line x1="{{ curve.pad_l }}" y1="{{ b.y }}" x2="{{ curve.vb_w - curve.pad_r }}" y2="{{ b.y }}" stroke="#3b4c6b" stroke-width="1" stroke-dasharray="4 5"/>
-  <text class="cvbd" x="{{ curve.pad_l + 6 }}" y="{{ b.y - 7 }}">{{ b.text }}</text>
-  {% endfor %}
-  <line x1="{{ curve.pad_l }}" y1="{{ curve.base }}" x2="{{ curve.vb_w - curve.pad_r }}" y2="{{ curve.base }}" stroke="#243049" stroke-width="2"/>
-  <polyline fill="none" stroke="#6cb6ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
-            points="{% for p in curve.points %}{{ p.x }},{{ p.y }} {% endfor %}"/>
-  {% for p in curve.points %}
-  {# 实心粗环=当天打了；细灰环=当天没打（空） #}
-  {% if p.played %}
-  <circle cx="{{ p.x }}" cy="{{ p.y }}" r="3.6" fill="none" stroke="#6cb6ff" stroke-width="3.2"/>
-  {% else %}
-  <circle cx="{{ p.x }}" cy="{{ p.y }}" r="3.6" fill="none" stroke="#7d8ea6" stroke-width="1.4"/>
-  {% endif %}
-  {% if p.label %}<text class="cvp" x="{{ p.x }}" y="{{ p.y - 12 }}">{{ p.star }}</text>{% endif %}
-  {% if p.delta %}<text class="cvd {% if p.delta > 0 %}upd{% else %}dnd{% endif %}" x="{{ p.x }}" y="{{ p.y + 22 }}">{% if p.delta > 0 %}+{% endif %}{{ p.delta }}</text>{% endif %}
-  {% endfor %}
-  {% for t in curve.xlabels %}<text class="cvx" x="{{ t.x }}" y="{{ curve.vb_h - 10 }}">{{ t.t }}</text>{% endfor %}
-</svg>
-{% if curve.skipped %}
-<div class="cvmiss">空心点=当天没打 · 点下数字和「净变化」都按格算（1 格 = 段内 1 星，升降段也只算 1 格） · {{ curve.skipped }} 天没有榜单分数（早期数据），未上曲线</div>
-{% else %}
-<div class="cvmiss">空心点=当天没打 · 点下数字和「净变化」都按格算（1 格 = 段内 1 星，升降段也只算 1 格）</div>
-{% endif %}
 {% endif %}
 <table>
-<tr><th>日期</th><th class="num">星数</th><th class="num">变化</th><th class="num">场次</th><th class="num">胜</th><th class="num">平</th><th>得分率</th></tr>
+<thead><tr><th>日期</th><th class="num">星数</th><th class="num">变化</th><th class="num">场次</th><th class="num">胜</th><th class="num">平</th><th>得分率</th></tr></thead>
+<tbody>
 {% for r in rows %}
 {% set c = curve.by_date.get(r.date) if curve and curve.ok else none %}
 <tr>
-  <td class="name">{{ r.date }}</td>
+  <td class="name sc-num">{{ r.date }}</td>
   <td class="num">{% if c %}{{ c.star }}{% else %}<span class="rng">—</span>{% endif %}</td>
   <td class="num">{% if c and c.delta is not none %}<span class="{% if c.delta < 0 %}dnd{% elif c.delta > 0 %}upd{% endif %}">{% if c.delta > 0 %}+{% endif %}{{ c.delta }}</span>{% else %}<span class="rng">—</span>{% endif %}</td>
   <td class="num">{{ r.matches }}</td>
   <td class="num">{{ r.wins }}</td>
   <td class="num">{{ r.draws }}</td>
-  <td>{% if r.rate is not none %}<span class="bar"><i style="width:{{ r.rate }}%"></i></span><b>{{ r.rate }}%</b>{% else %}<span class="rng">当天没打</span>{% endif %}</td>
+  <td>{% if r.rate is not none %}<span class="bar"><i style="width:{{ r.rate }}%"></i></span><b class="sc-num">{{ r.rate }}%</b>{% else %}<span class="rng">当天没打</span>{% endif %}</td>
 </tr>
 {% endfor %}
+</tbody>
 </table>
 {% if rows %}
-<div class="tot">近 {{ rows|length }} 天合计：<b>{{ totals.matches }}</b> 场 / <b>{{ totals.wins }}</b> 胜
-{% if totals.draws %} / {{ totals.draws }} 平{% endif %}　得分率
-<b>{% if totals.rate is not none %}{{ totals.rate }}%{% else %}-{% endif %}</b></div>
+<div class="tot">近 {{ rows|length }} 天合计：<b class="sc-num">{{ totals.matches }}</b> 场 / <b class="sc-num">{{ totals.wins }}</b> 胜{% if totals.draws %} / <span class="sc-num">{{ totals.draws }}</span> 平{% endif %}　·　得分率 <b class="sc-num">{% if totals.rate is not none %}{{ totals.rate }}%{% else %}-{% endif %}</b></div>
 {% else %}
 <p class="rng" style="margin-top:14px">这个号近期没有采集到对局（可能是没在上榜区间内，或者一直没打）。</p>
 {% endif %}
 {% if loadouts %}
-{# ★ 2026-11-21 鱼片：查单个号时也要能看出「用什么打的」。 #}
-<div class="sect" style="margin-top:16px">
+<div class="sect">
   <div class="stitle">用什么打的<span class="scount">按套装分组 · 携带口径 · 只含阵容验得出来的对局</span></div>
   {% for g in loadouts %}
   <div class="lo">
-    <div class="lohead"><b>{{ g.suit }}</b>　{{ g.matches }} 局 {{ g.wins }} 胜{% if g.draws %} {{ g.draws }} 平{% endif %}{% if g.rate is not none %}　<b>{{ g.rate }}%</b>{% endif %}</div>
+    <div class="lohead"><b>{{ g.suit }}</b>　<span class="sc-num">{{ g.matches }}</span> 局 <span class="sc-num">{{ g.wins }}</span> 胜{% if g.draws %} <span class="sc-num">{{ g.draws }}</span> 平{% endif %}{% if g.rate is not none %}　<b class="sc-num">{{ g.rate }}%</b>{% endif %}</div>
     <div class="petsgrid">
       {% for p in g.pets %}<span class="chip">{{ p.name }}{% if p.matches %}<i>{{ p.matches }}场{% if p.rate is not none %} {{ p.rate }}%{% endif %}</i>{% endif %}</span>{% endfor %}
     </div>
@@ -191,16 +388,18 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 
 {% elif mode == "suits" %}
 <table>
-<tr><th>套装</th><th class="num">人次场</th><th class="num">胜场</th><th class="num">人数</th><th>得分率</th></tr>
+<thead><tr><th>套装</th><th class="num">人次场</th><th class="num">胜场</th><th class="num">人数</th><th>得分率</th></tr></thead>
+<tbody>
 {% for s in suits %}
 <tr>
   <td class="name">{{ s.name }}</td>
   <td class="num">{{ s.matches }}</td>
   <td class="num">{{ s.wins }}</td>
   <td class="num">{{ s.players }}</td>
-  <td>{% if s.rate is not none %}<span class="bar"><i style="width:{{ s.rate }}%"></i></span><b>{{ s.rate }}%</b>{% if s.unattributed %}<span class="rng">＋{{ s.unattributed }} 局未归因</span>{% endif %}{% else %}<span class="rng">{{ s.real_matches }} 局全部未归因（换装后打的那局验不出来）</span>{% endif %}</td>
+  <td>{% if s.rate is not none %}<span class="bar"><i style="width:{{ s.rate }}%"></i></span><b class="sc-num">{{ s.rate }}%</b>{% if s.unattributed %}<span class="rng"> ＋{{ s.unattributed }} 局未归因</span>{% endif %}{% else %}<span class="rng">{{ s.real_matches }} 局全部未归因（换装后打的那局验不出来）</span>{% endif %}</td>
 </tr>
 {% endfor %}
+</tbody>
 </table>
 
 {% elif mode == "lineup" %}
@@ -211,7 +410,7 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
     <span class="lurate{% if s.rate is not none and s.rate >= 60 %} hi{% elif s.rate is not none and s.rate < 45 %} lo{% endif %}">
       {%- if s.rate is not none %}{{ s.rate }}%{% else %}—{% endif -%}
     </span>
-    <span class="lurec">{{ s.wins }} 胜 / {{ s.total }} 场{% if s.draws %}（含 {{ s.draws }} 平）{% endif %}</span>
+    <span class="lurec sc-num">{{ s.wins }} 胜 / {{ s.total }} 场{% if s.draws %}（含 {{ s.draws }} 平）{% endif %}</span>
     <span class="lusuit">{% if s.suit_changed %}<span class="suitchg">换了套装</span>{% endif %}{{ s.suit }}</span>
   </div>
   <div class="lugrid">
@@ -223,17 +422,17 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 {% endfor %}
 
 {% elif mode == "pet_users" %}
-{# 单只精灵「谁在玩」（2026-12-02 加）：≤10 个号 + 一套参考阵容 #}
 <div class="puhead">
   <span class="puN">{{ pu.player_count }}</span><span class="puL">个号在带</span>
-  <span class="purec">合计 {{ pu.total_matches }} 场</span>
+  <span class="purec sc-num">合计 {{ pu.total_matches }} 场</span>
 </div>
 <table class="putab">
-<tr><th>米米号</th><th class="num">场</th><th class="num">胜</th><th class="num">平</th>
-    <th class="num">胜率</th><th>套装</th></tr>
+<thead><tr><th>米米号</th><th class="num">场</th><th class="num">胜</th><th class="num">平</th>
+    <th class="num">胜率</th><th>套装</th></tr></thead>
+<tbody>
 {% for p in pu.players %}
 <tr>
-  <td class="name">{{ p.uid }}</td>
+  <td class="name sc-num">{{ p.uid }}</td>
   <td class="num">{{ p.matches }}</td>
   <td class="num">{{ p.wins }}</td>
   <td class="num">{{ p.draws }}</td>
@@ -241,6 +440,7 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
   <td class="suit">{{ p.suit }}</td>
 </tr>
 {% endfor %}
+</tbody>
 </table>
 {% if pu.player_count > pu.players|length %}
 <div class="pumore">…… 共 {{ pu.player_count }} 个号，只列前 {{ pu.players|length }} 个</div>
@@ -249,8 +449,8 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 {% if pu.best %}
 <div class="pbest">
   <div class="pbesthead">
-    ▶ 参考阵容
-    <span class="pbestwho">{{ pu.best.uid }}{% if best_nick %}「{{ best_nick }}」{% endif %}</span>
+    <span>▶ 参考阵容</span>
+    <span class="pbestwho sc-num">{{ pu.best.uid }}{% if best_nick %}「{{ best_nick }}」{% endif %}</span>
     <span class="pbeststat">{{ pu.best.total }} 局 · {{ pu.best.rate if pu.best.rate is not none else '-' }}%</span>
   </div>
   <div class="pbesttip">{{ pu.best.why }}</div>
@@ -266,32 +466,29 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
 
 {% elif mode == "dist" %}
 <table>
-<tr><th>套装</th><th class="num">对局数</th><th class="num">使用人数</th><th>占全部对局</th></tr>
+<thead><tr><th>套装</th><th class="num">对局数</th><th class="num">使用人数</th><th>占全部对局</th></tr></thead>
+<tbody>
 {% for d in dist %}
 <tr>
   <td class="name">{{ d.name }}</td>
   <td class="num">{{ d.matches }}</td>
   <td class="num">{{ d.players }}{% if d.players < 3 %}<span class="rng">（样本少）</span>{% endif %}</td>
-  <td><span class="bar"><i style="width:{{ d.pct }}%"></i></span><b>{{ d.pct }}%</b></td>
+  <td><span class="bar"><i style="width:{{ d.pct }}%"></i></span><b class="sc-num">{{ d.pct }}%</b></td>
 </tr>
 {% endfor %}
+</tbody>
 </table>
 
 {% else %}
-{# ★ 2026-11-21 照小苍星成品图重做：
-   一张长表，按套装分区；套装标题行和表头行**也占序号**，序号跨套装连续
-   （他的图：晨曦 1~94，95=影翼裁决标题，96=表头，97~155=影翼数据，156=腐蚀者标题…） #}
 {% set ns = namespace(n = 0) %}
 <table class="pets">
+<tbody>
 {% for g in groups %}
   {% if not loop.first %}<tr class="gaprow"><td colspan="8"></td></tr>{% endif %}
   {% set ns.n = ns.n + 1 %}
   <tr class="suitrow">
     <td class="no">{{ ns.n }}</td>
-    {# ★ 2026-12-02（二十二号鱼）：`g.matches` 是**各精灵 carry 场次之和**（人次场），
-       不是局数 —— 下面页脚写着「各精灵的场次不能相加」，这里却写成「总场」，
-       读的人会当成对局数（bot 就把它念成了「这套装 13 万场」）。改成「人次场」。 #}
-    <td colspan="7"><b>{{ g.suit }}</b>{% if g.count %}　{{ g.count }} 只 · 各精灵合计 {{ g.matches }} 人次场{% endif %}</td>
+    <td colspan="7"><b>{{ g.suit }}</b>{% if g.count %}　<span class="sc-num" style="font-size:12.5px;color:#9cc0ec;font-weight:500">{{ g.count }} 只 · 各精灵合计 {{ g.matches }} 人次场</span>{% endif %}</td>
   </tr>
   {% set ns.n = ns.n + 1 %}
   <tr class="subhdr">
@@ -313,11 +510,12 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
   </tr>
   {% endfor %}
 {% endfor %}
+</tbody>
 </table>
 {% if not groups %}
-{# 老看板 JSON 没有 pets_by_suit 时退回混排榜，别出空白图 #}
 <table>
-<tr><th class="no">#</th><th>精灵</th><th>套装</th><th class="num">胜率</th><th class="num">人次场</th><th class="num">分析得分</th><th>评级</th></tr>
+<thead><tr><th class="no">#</th><th>精灵</th><th>套装</th><th class="num">胜率</th><th class="num">人次场</th><th class="num">分析得分</th><th>评级</th></tr></thead>
+<tbody>
 {% for p in pets %}
 <tr>
   <td class="no">{{ loop.index }}</td>
@@ -329,41 +527,20 @@ footer{margin-top:14px;color:#5c6a83;font-size:11px;line-height:1.7}
   <td><span class="g g-{{ p.grade }}">{% if p.grade_cn and p.grade_cn != p.grade %}{{ p.grade_cn }}({{ p.grade }}){% else %}{{ p.grade }}{% endif %}</span></td>
 </tr>
 {% endfor %}
+</tbody>
 </table>
 {% endif %}
 {% endif %}
 
 <footer>
 {% if mode == "pet_users" %}
-口径：<b>人数 / 场次</b>走 carry（携带口径，只含<b>归因成功</b>的局）；<b>参考阵容</b>走 matches
-的 lineup，两边场次差几场是正常的。只统计<b>竞技模式</b>，覆盖范围是榜单前 250 名。
-参考阵容优先「>15 局且胜率>60%」；没有就挑相对最好的，并在上方注明样本偏少 —— <b>样本少的阵容只作参考</b>。
+口径：<b>人数 / 场次</b>走携带口径（只含归因成功对局）；<b>参考阵容</b>走对局口径，两边场次略有出入属正常。仅统计<b>竞技模式</b>前 250 名监控池，参考阵容优先「>15 局且胜率 >60%」。
 {% elif mode == "lineup" %}
-口径：<b>对局口径</b> —— 一场对局算 1 场，<b>不按携带的 12 只摊分</b>；
-所以这里的「场」和「战绩统计」里按精灵列的那些「场次」不是同一量级（那些是携带口径）。
-<b>带绿框「换」标的精灵</b> = 相对<b>上一套同一套装</b>换进来的；第一套没有上一套，不标。
-跨套装（比如从影翼裁决换到圣芒佑界）<b>不做逐只对比</b> —— 整队本来就会换，标了反而全是绿，只在套装标签上写「换了套装」。
-胜率 =（胜 + 平 × 0.25）/ 总场；<b>「平」只在王者 / 圣皇段判得准</b>（低段位分数不动可能只是没结算）。
-<b>只统计竞技模式</b>：狂野 / 专家 / 大师打了不算。只覆盖监控队列里的号（榜单前置名次），不是全服。
-{% if suit_total and suit_total > suit_shown %}
-本图只画前 {{ suit_shown }} 套（按场次排序），共 {{ suit_total }} 套。
-{% endif %}
+口径：<b>对局口径</b>（1 场算 1 场，不按 12 只摊分）；带 <b>「换」</b> 标 = 相对上一套同套装新增的精灵，跨套装不逐只标绿。得分率 =（胜 + 平 × 0.25）/ 总场，仅统计<b>竞技模式</b>监控池。{% if suit_total and suit_total > suit_shown %} 本图展示前 {{ suit_shown }} / {{ suit_total }} 套。{% endif %}
+{% elif mode == "player" %}
+口径：日战绩为<b>竞技模式</b>榜单前列监控采样（不含狂野 / 专家 / 大师）；得分率按<b>平局 = 1/4 胜</b>折算；下方「用什么打的」为携带口径，仅统计归因成功对局。
 {% else %}
-口径：<b>携带口径</b> —— 一场对局赢，当时携带的精灵各记 1 场 1 胜，所以<b>各精灵的场次不能相加</b>
-（换过来：<b>1 局 ≈ 12 人次场</b>，「人次场」和「局」不是同一量级）；
-{# 这句只对精灵榜有意义：只有它有「套装标题行」。玩家战绩卡（mode=player）没有那行，
-   写进去会让人在图上到处找一个不存在的标题行。 #}
-{% if mode == "pets" %}
-<b>套装标题行那个「各精灵合计 N 人次场」就是本套装下各精灵场次的加总</b>，不是这套装打了 N 局
-—— 想知道套装打了多少局，看「套装战绩汇总」那张（那是对局口径）。
-{% endif %}
-平局按 1/4 胜计（胜率带 <span class="dmark">*</span> 的精灵里有平局，所以会出现「0 胜但 25%」——
-这个「胜率」其实是<b>得分率</b>，平局算 1/4 胜）；分析得分 = 矫正胜率经 log² 场次权重与 atan 压缩后的 0~100 分；
-评级按分档（SSS≥88 / SS≥80 / S≥71 / A≥62 / B≥40 / C≥25 / D&lt;25）。
-<b>只统计竞技模式</b>：狂野 / 专家 / 大师的对局不在内，所以「我打得比这多」是正常的。
-数据只覆盖监控队列里的号（榜单前列），不是全服。
-<b>人数</b> = 带过它的号数（同一个号反复带只算 1 次）。<b>人少但场次多 = 少数人专精在用</b>，
-不等于这精灵弱（如裂岩·艾克特希 1 人 511 场 64%）；想单查某只精灵谁在玩 → <code>report cold 名字</code>。
+口径：<b>携带口径</b>（1 局 ≈ 12 人次场，各精灵场次不可相加）；{% if mode == "pets" %}套装标题行「人次场」为该套装下各精灵加总，对局总数请看套装汇总；{% endif %}得分率按<b>平局 = 1/4 胜</b>（带 <span class="dmark">*</span> 含平局）；评级分档 SSS≥88 / SS≥80 / S≥71 / A≥62 / B≥40 / C≥25 / D&lt;25；仅统计<b>竞技模式</b>监控队列前 250 名。
 {% endif %}
 </footer>
 </div></body></html>
